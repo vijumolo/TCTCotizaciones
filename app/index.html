@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cotizaciones TCT · Control de propuestas de cronometrada</title>
-<meta name="description" content="Control de cotizaciones y propuestas de prestacion de servicios de cronometrada de TCT: importacion de propuestas en Word o PDF, filtros y seguimiento.">
+<meta name="description" content="Control de cotizaciones y propuestas de prestación de servicios de cronometrada de TCT: importación de propuestas en Word o PDF, filtros y seguimiento.">
 <meta name="theme-color" content="#232128">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/styles.css?v=1">
+<link rel="stylesheet" href="assets/styles.css?v=2">
 </head>
 <body>
 
@@ -63,7 +63,7 @@
           <span class="ht-2">Cotizaciones <i>TCT</i></span>
         </h1>
         <p class="hero-lede">
-          Una sola vista de todas las propuestas de prestacion de servicios de cronometrada.
+          Una sola vista de todas las propuestas de prestación de servicios de cronometrada.
           Sube la propuesta en Word o PDF y la app extrae sola los datos clave: contacto, evento,
           ciudad, fechas, deporte, chip, costo, alojamiento y anticipo.
         </p>
@@ -77,7 +77,7 @@
         </div>
         <ul class="hero-facts" aria-label="Resumen">
           <li><span>Propuestas</span><strong id="stat-total">—</strong></li>
-          <li><span>En valoracion</span><strong id="stat-abiertas">—</strong></li>
+          <li><span>En valoración</span><strong id="stat-abiertas">—</strong></li>
           <li><span>Valor cotizado</span><strong id="stat-valor">—</strong></li>
           <li><span>Anticipos</span><strong id="stat-anticipo">—</strong></li>
         </ul>
@@ -93,8 +93,8 @@
             <li class="side-empty">Sin fechas registradas.</li>
           </ul>
           <div class="side-foot">
-            <div><span>Eventos a 30 dias</span><strong id="stat-proximos30">—</strong></div>
-            <div><span>Sin telefono</span><strong id="stat-sintelefono">—</strong></div>
+            <div><span>Eventos a 30 días</span><strong id="stat-proximos30">—</strong></div>
+            <div><span>Sin teléfono</span><strong id="stat-sintelefono">—</strong></div>
           </div>
         </div>
       </aside>
@@ -105,15 +105,15 @@
   <section class="section events" id="importar">
     <div class="wrap">
       <div class="section-head">
-        <p class="kicker"><span class="dot"></span> Importacion</p>
+        <p class="kicker"><span class="dot"></span> Importación</p>
         <h2>Subir una propuesta</h2>
-        <p class="section-sub">Word (.docx) o PDF. TCT pega la tabla de precios como imagen dentro del Word, y la app tambien la lee desde la hoja de Excel incrustada.</p>
+        <p class="section-sub">Word (.docx) o PDF. TCT pega la tabla de precios como imagen dentro del Word, y la app también la lee desde la hoja de Excel incrustada.</p>
       </div>
 
       <div class="dropzone" id="dropzone">
         <input type="file" id="input-archivo" accept=".docx,.pdf,.txt,.rtf" hidden>
         <svg class="ic ic-xl"><use href="#i-upload"/></svg>
-        <h3>Arrastra el archivo aqui</h3>
+        <h3>Arrastra el archivo aquí</h3>
         <p>o</p>
         <button class="btn btn-solid" id="btn-elegir" type="button">
           <svg class="ic"><use href="#i-file"/></svg> Elegir archivo
@@ -238,7 +238,7 @@
       <div class="empty" id="vacio" hidden>
         <svg class="ic ic-xl"><use href="#i-file"/></svg>
         <h3>No hay propuestas</h3>
-        <p>Sube una propuesta en Word o PDF y la app extrae los datos automaticamente.</p>
+        <p>Sube una propuesta en Word o PDF y la app extrae los datos automáticamente.</p>
         <button class="btn btn-solid" id="btn-importar-vacio" type="button">
           <svg class="ic"><use href="#i-upload"/></svg> Importar propuesta
         </button>
@@ -260,14 +260,14 @@
     </button>
     <div class="sheet-head">
       <p class="kicker" id="editor-kicker">Nueva propuesta</p>
-      <h2 id="editor-titulo">Datos de la cotizacion</h2>
-      <p class="sheet-sub" id="editor-sub">Completa la informacion y guarda. Los campos marcados con <span class="req">*</span> son obligatorios.</p>
+      <h2 id="editor-titulo">Datos de la cotización</h2>
+      <p class="sheet-sub" id="editor-sub">Completa la información y guarda. Los campos marcados con <span class="req">*</span> son obligatorios.</p>
     </div>
     <form class="sheet-body" id="form-propuesta">
       <div class="grid">
         <div class="field"><label for="p-ref">Referencia</label><input id="p-ref" name="ref" placeholder="COT-2026-0001"></div>
         <div class="field"><label for="p-contacto">Nombre del contacto <span class="req">*</span></label><input id="p-contacto" name="contacto" required></div>
-        <div class="field"><label for="p-telefono">Numero de contacto</label><input id="p-telefono" name="telefono" type="tel" placeholder="310 555 4432"></div>
+        <div class="field"><label for="p-telefono">Número de contacto</label><input id="p-telefono" name="telefono" type="tel" placeholder="310 555 4432"></div>
         <div class="field"><label for="p-evento">Nombre del evento <span class="req">*</span></label><input id="p-evento" name="evento" required></div>
         <div class="field"><label for="p-ciudad">Ciudad del evento</label><input id="p-ciudad" name="ciudad"></div>
         <div class="field"><label for="p-deporte">Tipo de deporte a cronometrar</label>
@@ -348,11 +348,11 @@
       <p class="foot-note" id="pie-base-datos">Conectando con la base de datos…</p>
     </div>
     <div>
-      <p class="foot-h">Como se usa</p>
+      <p class="foot-h">Cómo se usa</p>
       <ul class="foot-src">
-        <li>Sube la propuesta en Word o PDF desde la seccion de importacion.</li>
-        <li>Revisa los datos extraidos y ajustalos si hace falta.</li>
-        <li>Usa los filtros para seguir el estado de cada cotizacion.</li>
+        <li>Sube la propuesta en Word o PDF desde la sección de importación.</li>
+        <li>Revisa los datos extraídos y ajústalos si hace falta.</li>
+        <li>Usa los filtros para seguir el estado de cada cotización.</li>
         <li>Exporta a CSV cuando necesites compartir o respaldar.</li>
       </ul>
     </div>
@@ -362,9 +362,9 @@
 
 <!-- Orden de carga importante: primero la configuracion, luego la tienda
      (que expone window.TCT_API), y por ultimo la logica de la app. -->
-<script src="config.js?v=1"></script>
-<script type="module" src="assets/tct-tienda.js?v=1"></script>
-<script src="assets/app.js?v=1"></script>
+<script src="config.js?v=2"></script>
+<script type="module" src="assets/tct-tienda.js?v=2"></script>
+<script src="assets/app.js?v=2"></script>
 </body>
 </html>
 

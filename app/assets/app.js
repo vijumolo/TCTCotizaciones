@@ -11,8 +11,8 @@
   function tienda() {
     var t = window.TCT_API;
     if (!t) {
-      throw new Error("La base de datos no esta disponible todavia. " +
-        "Revisa tu conexion a internet e intenta de nuevo.");
+      throw new Error("La base de datos no está disponible todavía. " +
+        "Revisa tu conexión a internet e intenta de nuevo.");
     }
     return t;
   }
@@ -51,7 +51,10 @@
   }
 
   function claseEstado(e) {
-    return "estado estado-" + String(e || "").toLowerCase().replace(/[^a-z]+/g, "-");
+    return "estado estado-" + String(e || "")
+      .toLowerCase()
+      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z]+/g, "-");
   }
 
   function toast(msg, esError) {
@@ -150,7 +153,7 @@
     var cont = $("#chips-activos");
     cont.innerHTML = "";
     var etiquetas = {
-      q: "Busqueda", estado: "Estado", deporte: "Deporte",
+      q: "Búsqueda", estado: "Estado", deporte: "Deporte",
       chip: "Chip", alojamiento: "Alojamiento", desde: "Desde", hasta: "Hasta",
     };
     Object.keys(estado.filtros).forEach(function (k) {
@@ -263,7 +266,7 @@
             " · " + b.propuestas + " propuestas.";
         } else {
           texto = "Base de datos: " + b.motor + " · " +
-            (b.propuestas || 0) + " propuestas. Revisa tu conexion a internet.";
+            (b.propuestas || 0) + " propuestas. Revisa tu conexión a internet.";
         }
         $("#pie-base-datos").textContent = texto;
       }).catch(function () { /* el pie no es crítico */ });
@@ -333,7 +336,7 @@
       }
     } else {
       $("#editor-kicker").textContent = "Nueva propuesta";
-      $("#editor-titulo").textContent = "Datos de la cotizacion";
+      $("#editor-titulo").textContent = "Datos de la cotización";
       $("#p-estado").value = "Borrador";
       $("#p-alojamiento").value = "Por definir";
     }
@@ -401,7 +404,7 @@
 
   function abrirDetalle(id) {
     tienda().obtener(id).then(function (p) {
-      if (!p) { toast("No se encontro la propuesta.", true); return; }
+      if (!p) { toast("No se encontró la propuesta.", true); return; }
       $("#detalle-ref").textContent = p.ref;
       $("#detalle-titulo").textContent = p.evento;
       $("#detalle-tags").innerHTML =
@@ -412,7 +415,7 @@
 
       var celdas = [
         ["Contacto", p.contacto, false],
-        ["Numero de contacto", p.telefono || "—", false],
+        ["Número de contacto", p.telefono || "—", false],
         ["Ciudad del evento", p.ciudad || "—", false],
         ["Tipo de deporte", p.deporte || "—", false],
         ["Tipo de chip", p.chip || "—", false],
@@ -467,7 +470,7 @@
         var d = res.detectado || {};
         var nombres = {
           contacto: "Contacto", evento: "Evento", ciudad: "Ciudad",
-          telefono: "Telefono", deporte: "Deporte", chip: "Chip",
+          telefono: "Teléfono", deporte: "Deporte", chip: "Chip",
           fecha_inicio: "Fecha inicio", fecha_fin: "Fecha fin",
           costo: "Costo", alojamiento: "Alojamiento", anticipo: "Anticipo",
         };
@@ -486,7 +489,7 @@
 
         if (!lista.length) {
           $("#import-note-texto").textContent =
-            "Se leyo el archivo pero no se detectaron datos. Revisa la propuesta y captura los campos a mano.";
+            "Se leyó el archivo pero no se detectaron datos. Revisa la propuesta y captura los campos a mano.";
           return;
         }
 
@@ -500,7 +503,7 @@
         estado.editandoId = null;
         estado.detectados = d;
         $("#editor-kicker").textContent = "Nueva propuesta";
-        $("#editor-titulo").textContent = "Datos de la cotizacion";
+        $("#editor-titulo").textContent = "Datos de la cotización";
         $("#p-estado").value = "Borrador";
         $("#p-alojamiento").value = "Por definir";
         $("#detect-box").hidden = false;

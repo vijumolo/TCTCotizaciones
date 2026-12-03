@@ -22,7 +22,7 @@ const CFG = (window.TCT && window.TCT.firebase) || {};
 const API = "https://firestore.googleapis.com/v1";
 const CLAVE_RESPALDO = "tct-propuestas-respaldo";
 
-const ESTADOS = ["Borrador", "Enviada", "En negociacion", "Aceptada", "Rechazada", "Cancelada"];
+const ESTADOS = ["Borrador", "Enviada", "En negociación", "Aceptada", "Rechazada", "Cancelada"];
 const DEPORTES = ["Trail Running", "MTB", "C.R.I.", "Road Race", "Ciclismo", "Atletismo", "Triatlon", "Duathlon", "Canicross", "Ultra", "Senderismo", "Otro"];
 const CHIPS = ["No Retornable", "Retornable", "Por definir"];
 const ALOJAMIENTOS = ["Si", "No", "Por definir"];
@@ -329,7 +329,7 @@ async function baseDatos() {
 }
 
 function exportarCsv(filas) {
-  const cabeceras = ["Ref", "Contacto", "Telefono", "Evento", "Ciudad", "Deporte", "Chip", "Inicio", "Fin", "Costo", "Alojamiento", "Anticipo", "Estado"];
+  const cabeceras = ["Ref", "Contacto", "Teléfono", "Evento", "Ciudad", "Deporte", "Chip", "Inicio", "Fin", "Costo", "Alojamiento", "Anticipo", "Estado"];
   const lineas = filas.map((f) =>
     [f.ref, f.contacto, f.telefono || "", f.evento, f.ciudad || "", f.deporte || "", f.chip || "",
       f.fecha_inicio || "", f.fecha_fin || "", f.costo, f.alojamiento, f.anticipo, f.estado]

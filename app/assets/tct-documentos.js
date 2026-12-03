@@ -35,7 +35,7 @@ async function cargarMammoth() {
     s.onerror = () => rej(new Error("No se pudo cargar el lector de Word."));
     document.head.appendChild(s);
   });
-  if (!window.mammoth) throw new Error("El lector de Word no quedo disponible.");
+  if (!window.mammoth) throw new Error("El lector de Word no quedó disponible.");
   return window.mammoth;
 }
 
