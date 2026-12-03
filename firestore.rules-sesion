@@ -1,0 +1,69 @@
+rules_version = '2';
+
+// =========================================================
+// Cotizaciones TCT · reglas de Cloud Firestore (VERSION PRIVADA)
+// =========================================================
+// Solo se puede leer o escribir si hay una sesion iniciada
+// (request.auth != null). Para usarla:
+//   1. En la consola de Firebase: Authentication > Sign-in method > activa
+//      "Anonimo".
+//   2. Pega TODO este archivo en Firestore > Reglas y publica.
+//   3. Pon `exigirSesion: true` en app/config.js.
+// Con eso, la app inicia sesion anonima sola y solo ella puede ver las
+// cotizaciones: quien no tenga la app (o un cliente con sesion) no entra.
+// =========================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function camposPropuesta() {
+      return [
+        'ref', 'contacto', 'telefono', 'evento', 'ciudad', 'deporte', 'chip',
+        'fecha_inicio', 'fecha_fin', 'costo', 'alojamiento', 'anticipo',
+        'estado', 'notas', 'archivo_nombre', 'creado_en', 'actualizado_en'
+      ];
+    }
+
+    function camposObligatorios() {
+      return ['ref', 'contacto', 'evento', 'costo', 'alojamiento', 'anticipo',
+              'estado', 'creado_en', 'actualizado_en'];
+    }
+
+    function textoOpcional(v, maximo) {
+      return v == null || (v is string && v.size() <= maximo);
+    }
+
+    function propuestaValida(d) {
+      return d.keys().hasOnly(camposPropuesta())
+        && d.keys().hasAll(camposObligatorios())
+        && d.ref is string && d.ref.size() >= 3 && d.ref.size() <= 60
+        && d.contacto is string && d.contacto.size() > 0 && d.contacto.size() <= 300
+        && d.evento is string && d.evento.size() > 0 && d.evento.size() <= 300
+        && textoOpcional(d.telefono, 60)
+        && textoOpcional(d.ciudad, 120)
+        && textoOpcional(d.deporte, 60)
+        && textoOpcional(d.chip, 60)
+        && textoOpcional(d.fecha_inicio, 20)
+        && textoOpcional(d.fecha_fin, 20)
+        && textoOpcional(d.notas, 4000)
+        && textoOpcional(d.archivo_nombre, 400)
+        && (d.costo is int || d.costo is float) && d.costo >= 0
+        && (d.anticipo is int || d.anticipo is float) && d.anticipo >= 0
+        && d.alojamiento is string && d.alojamiento.size() <= 40
+        && d.estado is string && d.estado.size() <= 40
+        && d.creado_en is string && d.creado_en.size() <= 40
+        && d.actualizado_en is string && d.actualizado_en.size() <= 40;
+    }
+
+    match /propuestas_cronometrada_tct/{propuestaId} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && propuestaValida(request.resource.data);
+      allow delete: if request.auth != null;
+    }
+
+    // Cualquier otra ruta de la base, cerrada.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

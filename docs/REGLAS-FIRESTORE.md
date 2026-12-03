@@ -37,17 +37,41 @@ Si los tres pasos pasan, quedaron bien.
 | La app no carga ninguna propuesta | Se pego una version que exige sesion. Vuelve a pegar `firestore.rules`. |
 | Quieres volver a como estaba | Pega `allow read, write: if true;` para la coleccion y publica (no es recomendable). |
 
-## Opcion privada (mas adelante)
+## Opcion privada: que solo la app vea las cotizaciones
 
-Si el propietario quiere que **solo gente con sesion** vea las cotizaciones, hace falta:
+Hoy la app **no pide inicio de sesion** y usa la llave web de Firebase (publica).
+Con `firestore.rules`, cualquiera que tenga el enlace puede leer y escribir
+propuestas validas. Para que la base quede **privada**, hay 3 pasos:
 
-1. Activar un metodo de inicio de sesion en Firebase (por ejemplo, anonimo o correo).
-2. Cambiar la app para que inicie sesion antes de leer o escribir, y estas reglas:
+1. **Activar el inicio de sesion anonimo.** En la consola de Firebase del proyecto
+   `cotizacionestct`: **Authentication > Sign-in method > Anonimo > Habilitar**.
+   (Es la sesion mas simple: la app entra sola, sin pedir usuario ni clave.)
+2. **Publicar las reglas privadas.** En **Firestore > Reglas**, borra todo, pega
+   **todo** el archivo `firestore.rules-sesion` y publica.
+3. **Encender la sesion en la app.** En `app/config.js`, cambia
+   `exigirSesion: false` por `exigirSesion: true`.
 
-```
-match /propuestas_cronometrada_tct/{id} {
-  allow read, write: if request.auth != null;
-}
-```
+Desde ese momento la app inicia sesion anonima sola y **solo los clientes con
+sesion** (o sea, la propia app) pueden ver las cotizaciones. Quien entre a la URL
+sin sesion recibe "permiso denegado".
 
-Sin el cambio en la app, esa regla deja la app sin poder leer ni escribir.
+> Si te arrepientes: vuelve a poner `exigirSesion: false` y publica `firestore.rules`
+> (la version sin sesion). No se pierde ningun dato.
+
+### Por que el anonimo y no usuario y clave
+
+El anonimo deja la app **privada ante terceros** (se necesita sesion para leer) sin
+obligar a nadie a crear cuenta. No distingue **una persona de otra**: es "privado
+para quien tenga la app", no "privado por usuario". Si mas adelante quieres que cada
+persona tenga su propia cuenta, se cambia el metodo en el paso 1 y la app para que
+pida correo y clave.
+
+## Probado antes de entregarlo
+
+Las reglas se probaron con el emulador de Firebase (entorno de prueba en el equipo,
+**no** la base real):
+
+- `firestore.rules`: crear, leer, editar y borrar una propuesta valida pasan; se
+  rechazan 8 datos invalidos.
+- `firestore.rules-sesion`: compila y **niega** crear, leer y listar cuando no hay
+  sesion, que es lo que debe hacer.

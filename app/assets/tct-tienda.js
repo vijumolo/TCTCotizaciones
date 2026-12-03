@@ -19,6 +19,7 @@ import { leerTextoDocumento } from "./tct-documentos.js";
 
 const COLECCION = (window.TCT && window.TCT.coleccion) || "propuestas_cronometrada_tct";
 const CFG = (window.TCT && window.TCT.firebase) || {};
+const EXIGIR_SESION = !!(window.TCT && window.TCT.exigirSesion);
 const API = "https://firestore.googleapis.com/v1";
 const CLAVE_RESPALDO = "tct-propuestas-respaldo";
 
@@ -75,14 +76,52 @@ function aObjeto(doc) {
 
 let usarRespaldo = false;
 
-function peticion(metodo, ruta, cuerpo) {
+/* ------------------------- Sesion (privacidad) ------------------------ *
+ * Opcional. Solo se activa con `exigirSesion: true` en config.js. Cuando
+ * esta activa, la app inicia sesion anonima en Firebase y envia el token
+ * en cada consulta, para que las reglas privadas de Firestore la acepten.
+ * Si no esta activa, todo funciona igual que antes (sin sesion).
+ * ---------------------------------------------------------------------- */
+
+let tokenSesion = null;
+let sesionPromise = null;
+
+async function iniciarSesion() {
+  if (!EXIGIR_SESION) return null;
+  if (tokenSesion) return tokenSesion;
+  if (!sesionPromise) {
+    sesionPromise = fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(CFG.apiKey)}`,
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ returnSecureToken: true }) }
+    ).then((r) => r.json()).then((j) => {
+      if (!j.idToken) throw new Error(
+        "No se pudo iniciar sesion en la base. Si acabas de hacer privada la app, " +
+        "revisa que el inicio de sesion 'Anonimo' este activado en la consola de Firebase. " +
+        "(Detalle: " + (j.error?.message || "respuesta vacia") + ")");
+      tokenSesion = j.idToken;
+      return tokenSesion;
+    }).catch((e) => {
+      sesionPromise = null;
+      throw e;
+    });
+  }
+  return sesionPromise;
+}
+
+function peticion(metodo, ruta, cuerpo, conSesion = true) {
   const sep = ruta.includes("?") ? "&" : "?";
-  const url = `${API}/projects/${CFG.projectId}/databases/(default)/documents${ruta}${sep}key=${encodeURIComponent(CFG.apiKey)}`;
-  return fetch(url, {
-    method: metodo,
-    headers: { "content-type": "application/json" },
-    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
-  }).then((r) => {
+  const cabeceras = { "content-type": "application/json" };
+  const armar = (token) => {
+    const auth = token ? `&auth=${token}` : "";
+    const url = `${API}/projects/${CFG.projectId}/databases/(default)/documents${ruta}${sep}key=${encodeURIComponent(CFG.apiKey)}${auth}`;
+    return fetch(url, {
+      method: metodo,
+      headers: cabeceras,
+      body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+    });
+  };
+  const conToken = () => (conSesion ? iniciarSesion().then(armar) : Promise.resolve(armar(null)));
+  return conToken().then((r) => {
     if (!r.ok) {
       return r.text().then((t) => { throw new Error(`Firestore ${r.status}: ${t.slice(0, 300)}`); });
     }
@@ -108,6 +147,10 @@ export function invalidarCache() { cacheFilas = null; }
 
 async function listarCrudo() {
   if (cacheFilas) return cacheFilas;
+  // Si se exige sesion, esta DEBE funcionar. Un fallo aqui es de configuracion
+  // (por ejemplo, falta activar el inicio de sesion anonimo en Firebase), no de
+  // red: se avisa claro en vez de mostrar datos viejos en silencio.
+  if (EXIGIR_SESION) await iniciarSesion();
   try {
     const r = await peticion("POST", ":runQuery", {
       structuredQuery: { from: [{ collectionId: COLECCION }] },

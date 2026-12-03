@@ -56,6 +56,18 @@ Guia paso a paso: **[docs/PUBLICAR-EN-VERCEL.md](docs/PUBLICAR-EN-VERCEL.md)**.
 Las reglas ya estan escritas; hay que publicarlas una vez:
 **[docs/REGLAS-FIRESTORE.md](docs/REGLAS-FIRESTORE.md)**.
 
+- `firestore.rules` — version actual (lectura/escritura sin sesion, validando datos).
+- `firestore.rules-sesion` — version **privada**: solo con sesion (ver la guia).
+
+### Volver la app privada (opcional)
+
+La app trae la capa de sesion lista pero **apagada** (`exigirSesion: false`). Para
+que solo la propia app vea las cotizaciones, hay 3 pasos (detalle en la guia):
+
+1. Firebase > Authentication > activar **Anonimo**.
+2. Publicar `firestore.rules-sesion` en Firestore > Reglas.
+3. En `app/config.js`, poner `exigirSesion: true`.
+
 ## Probar
 
 Con el servidor local arriba (`ver-app.bat`) y un Chrome con depuracion remota en el
