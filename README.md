@@ -24,14 +24,16 @@ app/                        la app (HTML, CSS y JS sin frameworks)
     styles.css              estilos
     fonts/                  tipografias locales
   vendor/                   mammoth y pdf.js (para leer documentos en el navegador)
+  vercel.json               configuracion del sitio estatico (viaja con la app)
 firestore.rules             permisos de la base
 firebase.json               para publicar las reglas con el CLI de Firebase
-vercel.json                 configuracion del sitio estatico
+firestore.rules-sesion      permisos privados (opcional, con inicio de sesion)
 ver-app.bat                 abrir la app en este equipo (servidor local de pruebas)
 herramientas/
   servidor-local.ts         servidor estatico minimo para probar en el equipo
   verificar.ts              prueba end-to-end contra Firestore (11 comprobaciones)
   verificar-ui.ts           prueba de interfaz con capturas (escritorio y movil)
+  validar-reglas.ts         prueba las reglas contra el emulador de Firebase
 pruebas/                    documentos de ejemplo para probar la importacion
 docs/                       guias
 ```
