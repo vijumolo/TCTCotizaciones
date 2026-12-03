@@ -15,7 +15,7 @@
    de la app avisa cual de los dos se esta usando.
    ========================================================= */
 import { analizarPropuesta } from "./tct-analisis.js";
-import { leerTextoDocumento } from "./tct-documentos.js";
+import { leerDocumento } from "./tct-documentos.js";
 
 const COLECCION = (window.TCT && window.TCT.coleccion) || "propuestas_cronometrada_tct";
 const CFG = (window.TCT && window.TCT.firebase) || {};
@@ -219,6 +219,12 @@ export async function obtener(id) {
 
 function ahora() { return new Date().toISOString(); }
 
+/** Detecta un rechazo de reglas de Firestore (permiso denegado). */
+function esPermisoDenegado(e) {
+  const m = String((e && e.message) || e || "");
+  return /PERMISSION_DENIED|Missing or insufficient permissions|403/i.test(m);
+}
+
 function limpiar(v, max) {
   const s = typeof v === "string" ? v.trim() : "";
   return s.slice(0, max || 500);
@@ -229,7 +235,7 @@ function preparar(datos, actual) {
   const salida = {};
   if (typeof datos.ref === "string" && datos.ref.trim()) salida.ref = limpiar(datos.ref, 60);
   const editables = ["contacto", "telefono", "evento", "ciudad", "deporte", "chip",
-    "fecha_inicio", "fecha_fin", "costo", "alojamiento", "anticipo", "estado", "notas", "archivo_nombre"];
+    "fecha_inicio", "fecha_fin", "costo", "alojamiento", "anticipo", "estado", "notas", "archivo_nombre", "documento_html"];
   for (const campo of editables) {
     if (!(campo in datos)) continue;
     if (campo === "costo" || campo === "anticipo") {
@@ -239,6 +245,12 @@ function preparar(datos, actual) {
       salida[campo] = ALOJAMIENTOS.includes(datos[campo]) ? datos[campo] : (actual && actual.alojamiento) || "Por definir";
     } else if (campo === "estado") {
       salida[campo] = ESTADOS.includes(datos[campo]) ? datos[campo] : (actual && actual.estado) || "Borrador";
+    } else if (campo === "documento_html") {
+      // El documento completo (con imagenes) puede ser largo; se guarda aparte
+      // del limite normal de los campos de texto. Si viene vacio no se envia,
+      // para no invalidar el guardado con las reglas viejas.
+      const h = limpiar(datos[campo], 700000);
+      if (h) salida[campo] = h;
     } else {
       salida[campo] = limpiar(datos[campo], 4000) || null;
     }
@@ -282,6 +294,9 @@ export async function crear(datos) {
     creado_en: ahoraIso,
     actualizado_en: ahoraIso,
   };
+  // El documento completo (con imagenes) solo se guarda si hay algo; asi la
+  // creacion manual sigue funcionando igual.
+  if (datos.documento_html) registro.documento_html = datos.documento_html;
   const r = await peticion("POST", `/${COLECCION}`, { fields: aCampos(registro) });
   const id = r.name.split("/").pop();
   invalidarCache();
@@ -395,7 +410,7 @@ async function importarArchivo(archivo, guardar, id) {
   }
 
   const datos = new Uint8Array(await archivo.arrayBuffer());
-  const lectura = await leerTextoDocumento(ext, datos);
+  const lectura = await leerDocumento(ext, datos);
   if (!lectura.texto.trim()) {
     throw new Error("El archivo no tiene texto legible. Si es un PDF escaneado, hay que pasarlo a texto o escribir los datos a mano.");
   }
@@ -413,18 +428,41 @@ async function importarArchivo(archivo, guardar, id) {
       cambios[k] = v;
     }
     cambios.archivo_nombre = nombre;
-    propuesta = await actualizar(id, preparar(cambios, actual));
+    const cuerpo = preparar(cambios, actual);
+    if (lectura.html) {
+      try {
+        propuesta = await actualizar(id, { ...cuerpo, documento_html: lectura.html });
+      } catch (e) {
+        if (!esPermisoDenegado(e)) throw e;
+        propuesta = await actualizar(id, cuerpo);
+      }
+    } else {
+      propuesta = await actualizar(id, cuerpo);
+    }
   } else if (guardar) {
-    propuesta = await crear(preparar({
+    const cuerpo = preparar({
       contacto: detectado.contacto, telefono: detectado.telefono, evento: detectado.evento,
       ciudad: detectado.ciudad, deporte: detectado.deporte, chip: detectado.chip,
       fecha_inicio: detectado.fecha_inicio, fecha_fin: detectado.fecha_fin,
       costo: detectado.costo, alojamiento: detectado.alojamiento, anticipo: detectado.anticipo,
       notas: detectado.notas, archivo_nombre: nombre,
-    }));
+    });
+    if (lectura.html) {
+      // Se intenta guardar tambien el documento completo. Si las reglas de
+      // Firestore aun no permiten ese campo, la propuesta se guarda igual
+      // (sin la vista completa) en vez de fallar la importacion.
+      try {
+        propuesta = await crear({ ...cuerpo, documento_html: lectura.html });
+      } catch (e) {
+        if (!esPermisoDenegado(e)) throw e;
+        propuesta = await crear(cuerpo);
+      }
+    } else {
+      propuesta = await crear(cuerpo);
+    }
   }
 
-  return { detectado, archivo: { nombre, metodo: lectura.metodo, guardado_en: null }, propuesta };
+  return { detectado, documento_html: lectura.html, archivo: { nombre, metodo: lectura.metodo, guardado_en: null }, propuesta };
 }
 
 /* ------------------------- API compatible con app.js ------------------ */

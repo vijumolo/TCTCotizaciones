@@ -100,10 +100,19 @@ if (FASE === "1") {
     ["sin ref", { ...VALIDA, ref: undefined }],
     ["ref muy corta", { ...VALIDA, ref: "X" }],
     ["notas enormes", { ...VALIDA, notas: "x".repeat(5000) }],
+    ["documento_html enorme", { ...VALIDA, documento_html: "x".repeat(910000) }],
   ];
   for (const [nombre, datos] of invalidos) {
     check("rechaza invalido: " + nombre, !(await crear(datos)).ok);
   }
+  // El documento completo (con imagenes) debe aceptarse: es la vista de la
+  // propuesta leida. Y un null tambien (propuestas creadas a mano).
+  const conDoc = await crear({ ...VALIDA, documento_html: "<p>Hola</p>" });
+  check("acepta documento_html (vista completa)", conDoc.ok, "HTTP " + conDoc.status);
+  if (conDoc.ok) check("borra la de documento_html", await borrar(conDoc.json.name.split("/").pop()));
+  const conDocNull = await crear({ ...VALIDA, documento_html: null });
+  check("acepta documento_html nulo", conDocNull.ok, "HTTP " + conDocNull.status);
+  if (conDocNull.ok) await borrar(conDocNull.json.name.split("/").pop());
   check("rechaza otra coleccion", !(await escribirOtra("otra_coleccion")));
 } else {
   console.log("=== FASE 2: firestore.rules-sesion (con sesion) ===");

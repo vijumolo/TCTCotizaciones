@@ -7,7 +7,7 @@
 <meta name="description" content="Control de cotizaciones y propuestas de prestación de servicios de cronometrada de TCT: importación de propuestas en Word o PDF, filtros y seguimiento.">
 <meta name="theme-color" content="#232128">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/styles.css?v=2">
+<link rel="stylesheet" href="assets/styles.css?v=5">
 </head>
 <body>
 
@@ -229,8 +229,6 @@
         <button type="button" data-orden="ref">Ref.<svg class="ic"><use href="#i-sort"/></svg></button>
         <button type="button" data-orden="contacto">Contacto<svg class="ic"><use href="#i-sort"/></svg></button>
         <button type="button" data-orden="evento">Evento<svg class="ic"><use href="#i-sort"/></svg></button>
-        <button type="button" data-orden="fecha_inicio">Fechas<svg class="ic"><use href="#i-sort"/></svg></button>
-        <button type="button" data-orden="costo">Costo<svg class="ic"><use href="#i-sort"/></svg></button>
         <span></span>
       </div>
       <div class="result-list" id="lista-propuestas"></div>
@@ -326,6 +324,10 @@
         <p class="a-section-label">Documento fuente</p>
         <ul id="detalle-docs"></ul>
       </div>
+      <div class="detalle-doc" id="detalle-doc-wrap" hidden>
+        <p class="a-section-label">Propuesta completa (tal como se leyó)</p>
+        <div class="doc-body" id="detalle-doc"></div>
+      </div>
       <div class="sheet-actions">
         <button class="btn btn-ghost btn-danger" id="btn-eliminar" type="button">
           <svg class="ic"><use href="#i-trash"/></svg> Eliminar
@@ -362,9 +364,9 @@
 
 <!-- Orden de carga importante: primero la configuracion, luego la tienda
      (que expone window.TCT_API), y por ultimo la logica de la app. -->
-<script src="config.js?v=4"></script>
-<script type="module" src="assets/tct-tienda.js?v=4"></script>
-<script src="assets/app.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script type="module" src="assets/tct-tienda.js?v=5"></script>
+<script src="assets/app.js?v=5"></script>
 </body>
 </html>
 

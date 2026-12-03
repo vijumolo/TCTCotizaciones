@@ -193,6 +193,66 @@ async function tablasExcelIncrustadas(datos) {
   return partes.join("\n");
 }
 
+/** Escapa texto plano para poder meterlo en HTML con seguridad. */
+function escaparHtml(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+/** Convierte una tabla en texto (TSV) a una tabla HTML. */
+function tablaTextoAHtml(texto) {
+  const filas = texto.split("\n").map((l) => l.replace(/\t+$/, "")).filter((l) => l.includes("\t"));
+  if (!filas.length) return "";
+  const matriz = filas.map((f) => f.split("\t").map((c) => c.trim()));
+  const head = matriz[0];
+  const cuerpo = matriz.slice(1);
+  let html = "<table><thead><tr>" + head.map((c) => "<th>" + escaparHtml(c) + "</th>").join("") + "</tr></thead><tbody>";
+  for (const fila of cuerpo) {
+    html += "<tr>" + fila.map((c) => "<td>" + escaparHtml(c) + "</td>").join("") + "</tr>";
+  }
+  return html + "</tbody></table>";
+}
+
+/** Convierte texto plano (PDF/txt) en parrafos HTML. */
+function textoAHtml(texto) {
+  return String(texto || "").split(/\n{2,}/).map((bloque) => {
+    const t = bloque.trim();
+    if (!t) return "";
+    return "<p>" + escaparHtml(t).replace(/\n/g, "<br>") + "</p>";
+  }).join("");
+}
+
+/**
+ * Devuelve el .docx completo como HTML, con sus imagenes incluidas (en linea).
+ * Es lo que permite ver la propuesta tal como se leyo, no solo los datos.
+ */
+async function htmlDeDocx(datos) {
+  let html = "";
+  try {
+    const mammoth = await cargarMammoth();
+    const opt = {
+      convertImage: mammoth.images.imgElement(function (imagen) {
+        return imagen.read("base64").then(function (b64) {
+          return { src: "data:" + imagen.contentType + ";base64," + b64 };
+        });
+      }),
+    };
+    const r = await mammoth.convertToHtml({ arrayBuffer: datos.buffer.slice(datos.byteOffset, datos.byteOffset + datos.byteLength) }, opt);
+    html = r.value || "";
+  } catch {
+    html = "";
+  }
+  // Metarchivos de Windows (EMF/WMF) que el navegador no muestra: se quitan
+  // para no dejar imagenes rotas (la tabla incrustada se agrega abajo).
+  html = html.replace(/<img[^>]*src="data:image\/(?:x-)?(?:emf|wmf)[^"]*"[^>]*>/gi, "");
+  try {
+    const tablas = await tablasExcelIncrustadas(datos);
+    if (tablas) html += tablaTextoAHtml(tablas);
+  } catch { /* sin tablas de Excel incrustadas */ }
+  return html;
+}
+
 async function textoDeDocx(datos) {
   let texto = "";
   try {
@@ -264,20 +324,36 @@ function rtfATexto(texto) {
 
 /* --------------------------- Dispatcher --------------------------- */
 
-export async function leerTextoDocumento(ext, datos) {
-  switch (ext) {
-    case "docx":
-      return { texto: await textoDeDocx(datos), metodo: "docx/mammoth-navegador" };
-    case "pdf":
-      return { texto: await textoDePdf(datos), metodo: "pdf/pdfjs-navegador" };
-    case "txt":
-    case "md":
-      return { texto: new TextDecoder("utf-8").decode(datos), metodo: "texto" };
-    case "rtf":
-      return { texto: rtfATexto(new TextDecoder("latin1").decode(datos)), metodo: "rtf" };
-    case "doc":
-      throw new Error("El formato .doc (Word antiguo) no se puede leer en el navegador. Guarda la propuesta como .docx o .pdf y vuelve a subirla.");
-    default:
-      throw new Error(`Formato no soportado: .${ext}`);
+/**
+ * Lee un documento y devuelve su texto plano y, cuando se puede, su HTML
+ * completo con imagenes (para ver la propuesta tal como se leyo).
+ */
+export async function leerDocumento(ext, datos) {
+  if (ext === "docx") {
+    const texto = await textoDeDocx(datos);
+    let html = "";
+    try { html = await htmlDeDocx(datos); } catch { /* sin HTML */ }
+    return { texto, html, metodo: "docx/mammoth-navegador" };
   }
+  if (ext === "pdf") {
+    const texto = await textoDePdf(datos);
+    return { texto, html: textoAHtml(texto), metodo: "pdf/pdfjs-navegador" };
+  }
+  if (ext === "txt" || ext === "md") {
+    const texto = new TextDecoder("utf-8").decode(datos);
+    return { texto, html: textoAHtml(texto), metodo: "texto" };
+  }
+  if (ext === "rtf") {
+    const texto = rtfATexto(new TextDecoder("latin1").decode(datos));
+    return { texto, html: textoAHtml(texto), metodo: "rtf" };
+  }
+  if (ext === "doc") {
+    throw new Error("El formato .doc (Word antiguo) no se puede leer en el navegador. Guarda la propuesta como .docx o .pdf y vuelve a subirla.");
+  }
+  throw new Error(`Formato no soportado: .${ext}`);
+}
+
+export async function leerTextoDocumento(ext, datos) {
+  const r = await leerDocumento(ext, datos);
+  return { texto: r.texto, metodo: r.metodo };
 }

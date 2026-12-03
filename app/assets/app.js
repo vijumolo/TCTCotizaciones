@@ -199,26 +199,17 @@
       fila.tabIndex = 0;
       fila.setAttribute("role", "button");
       fila.setAttribute("aria-label", "Ver propuesta " + p.ref);
+      // Vista simple: Ref, Contacto y Evento. El resto (fechas, valor, estado,
+      // telefono, y el documento completo) se ve al abrir la propuesta.
       fila.innerHTML =
         '<div class="r-ref">' + esc(p.ref) + "</div>" +
         '<div class="r-contacto">' +
           '<span class="r-nombre">' + esc(p.contacto) + "</span>" +
-          '<span class="r-meta">' + esc(p.ciudad || "Sin ciudad") +
-            (p.telefono ? '<span class="dot-sep"></span><svg class="ic" style="width:11px;height:11px"><use href="#i-phone"/></svg>' + esc(p.telefono) : "") +
-          "</span>" +
+          (p.telefono ? '<span class="r-meta"><svg class="ic" style="width:11px;height:11px"><use href="#i-phone"/></svg>' + esc(p.telefono) + "</span>" : "") +
         "</div>" +
         '<div class="r-evento">' +
           '<span class="r-nombre">' + esc(p.evento) + "</span>" +
-          '<span class="r-meta">' + esc(p.deporte || "Sin deporte") + (p.chip ? '<span class="dot-sep"></span>' + esc(p.chip) : "") + "</span>" +
-          '<span class="r-ciudad"><svg class="ic"><use href="#i-map"/></svg>' + esc(p.ciudad || "") + "</span>" +
-        "</div>" +
-        '<div class="r-fechas">' +
-          "<b>" + esc(fecha(p.fecha_inicio)) + "</b>" +
-          "<span>hasta " + esc(fecha(p.fecha_fin)) + "</span>" +
-        "</div>" +
-        '<div class="r-valor">' +
-          "<b>" + money(p.costo) + "</b>" +
-          '<span class="' + claseEstado(p.estado) + '">' + esc(p.estado) + "</span>" +
+          (p.ciudad ? '<span class="r-meta">' + esc(p.ciudad) + "</span>" : "") +
         "</div>" +
         '<div class="r-acciones">' +
           '<button class="mini-btn" data-accion="editar" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></button>' +
@@ -444,6 +435,29 @@
         }).join("");
       } else {
         $("#detalle-docs-wrap").hidden = true;
+      }
+
+      // Propuesta completa: el documento tal como se leyo (texto, tablas e
+      // imagenes). Solo aparece si esa propuesta se cargo desde un archivo.
+      var docWrap = $("#detalle-doc-wrap");
+      if (docWrap) {
+        var cont = $("#detalle-doc");
+        if (p.documento_html) {
+          docWrap.hidden = false;
+          cont.innerHTML = p.documento_html;
+          cont.querySelectorAll("img").forEach(function (im) {
+            im.setAttribute("loading", "lazy");
+            im.style.maxWidth = "100%";
+            im.style.height = "auto";
+          });
+          cont.querySelectorAll("a").forEach(function (a) {
+            a.setAttribute("target", "_blank");
+            a.setAttribute("rel", "noopener noreferrer");
+          });
+        } else {
+          docWrap.hidden = true;
+          cont.innerHTML = "";
+        }
       }
 
       $("#detalle").hidden = false;

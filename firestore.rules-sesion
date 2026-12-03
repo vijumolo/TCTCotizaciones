@@ -20,7 +20,7 @@ service cloud.firestore {
       return [
         'ref', 'contacto', 'telefono', 'evento', 'ciudad', 'deporte', 'chip',
         'fecha_inicio', 'fecha_fin', 'costo', 'alojamiento', 'anticipo',
-        'estado', 'notas', 'archivo_nombre', 'creado_en', 'actualizado_en'
+        'estado', 'notas', 'archivo_nombre', 'documento_html', 'creado_en', 'actualizado_en'
       ];
     }
 
@@ -31,6 +31,11 @@ service cloud.firestore {
 
     function textoOpcional(v, maximo) {
       return v == null || (v is string && v.size() <= maximo);
+    }
+
+    // El documento completo (con imagenes) puede ser largo: campo aparte.
+    function documentoOpcional(d) {
+      return textoOpcional(d.get('documento_html', null), 900000);
     }
 
     function propuestaValida(d) {
@@ -47,6 +52,7 @@ service cloud.firestore {
         && textoOpcional(d.get('fecha_fin', null), 20)
         && textoOpcional(d.get('notas', null), 4000)
         && textoOpcional(d.get('archivo_nombre', null), 400)
+        && documentoOpcional(d)
         && (d.costo is int || d.costo is float) && d.costo >= 0
         && (d.anticipo is int || d.anticipo is float) && d.anticipo >= 0
         && d.alojamiento is string && d.alojamiento.size() <= 40
