@@ -7,7 +7,7 @@
 <meta name="description" content="Control de cotizaciones y propuestas de prestación de servicios de cronometrada de TCT: importación de propuestas en Word o PDF, filtros y seguimiento.">
 <meta name="theme-color" content="#232128">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="assets/styles.css?v=6">
+<link rel="stylesheet" href="assets/styles.css?v=7">
 </head>
 <body>
 
@@ -316,6 +316,10 @@
     </div>
     <div class="sheet-body">
       <div class="detalle-grid" id="detalle-grid"></div>
+      <div class="detalle-tabla" id="detalle-tabla-wrap" hidden>
+        <p class="a-section-label">Tabla de precios de la propuesta</p>
+        <div class="tabla-body" id="detalle-tabla"></div>
+      </div>
       <div class="detalle-notas" id="detalle-notas-wrap" hidden>
         <p class="a-section-label">Notas</p>
         <p id="detalle-notas"></p>
@@ -364,9 +368,9 @@
 
 <!-- Orden de carga importante: primero la configuracion, luego la tienda
      (que expone window.TCT_API), y por ultimo la logica de la app. -->
-<script src="config.js?v=6"></script>
-<script type="module" src="assets/tct-tienda.js?v=6"></script>
-<script src="assets/app.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script type="module" src="assets/tct-tienda.js?v=7"></script>
+<script src="assets/app.js?v=7"></script>
 </body>
 </html>
 

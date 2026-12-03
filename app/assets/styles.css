@@ -291,6 +291,13 @@ ul,ol{margin:0;padding:0;list-style:none}
 .detalle-docs li{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2);background:var(--cream);padding:9px 12px;border-radius:8px}
 .detalle-docs .ic{width:15px;height:15px;color:var(--amarillo)}
 
+/* Tabla de precios de la propuesta (se muestra aparte, arriba) */
+.detalle-tabla{margin-top:18px}
+.tabla-body{margin-top:4px;overflow-x:auto}
+.tabla-body table{width:100%;border-collapse:collapse;font-size:12.5px}
+.tabla-body th,.tabla-body td{border:1px solid var(--line-soft);padding:8px 10px;text-align:left;vertical-align:top;white-space:nowrap}
+.tabla-body th{background:var(--amarillo-tenue);font-weight:600;color:var(--ink)}
+
 /* Propuesta completa (tal como se leyo): texto, tablas e imagenes */
 .detalle-doc{margin-top:18px}
 .doc-body{margin-top:4px;background:var(--cream);border:1px solid var(--line-soft);border-radius:10px;padding:18px 20px;max-height:52vh;overflow:auto;font-size:13.5px;line-height:1.6;color:var(--ink-2);overscroll-behavior:contain}

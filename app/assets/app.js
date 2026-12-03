@@ -445,14 +445,27 @@
         $("#detalle-docs-wrap").hidden = true;
       }
 
-      // Propuesta completa: el documento tal como se leyo (texto, tablas e
-      // imagenes). Solo aparece si esa propuesta se cargo desde un archivo.
+      // Propuesta completa: el documento tal como se leyo (texto e imagenes).
+      // Las tablas se muestran aparte, arriba, para que se vean enseguida.
       var docWrap = $("#detalle-doc-wrap");
-      if (docWrap) {
-        var cont = $("#detalle-doc");
+      var tabWrap = $("#detalle-tabla-wrap");
+      var cont = $("#detalle-doc");
+      var contTab = $("#detalle-tabla");
+      if (docWrap && cont) {
         if (p.documento_html) {
+          var doc = new DOMParser().parseFromString(String(p.documento_html), "text/html");
+          doc.querySelectorAll("script,style,iframe,object").forEach(function (n) { n.remove(); });
+          var tablas = Array.prototype.slice.call(doc.body.querySelectorAll("table"));
+          if (tablas.length && tabWrap && contTab) {
+            contTab.innerHTML = "";
+            tablas.forEach(function (tb) { contTab.appendChild(tb); });
+            tabWrap.hidden = false;
+          } else if (tabWrap) {
+            tabWrap.hidden = true;
+            contTab.innerHTML = "";
+          }
+          cont.innerHTML = doc.body.innerHTML;
           docWrap.hidden = false;
-          cont.innerHTML = p.documento_html;
           cont.querySelectorAll("img").forEach(function (im) {
             im.setAttribute("loading", "lazy");
             im.style.maxWidth = "100%";
@@ -465,6 +478,7 @@
         } else {
           docWrap.hidden = true;
           cont.innerHTML = "";
+          if (tabWrap) { tabWrap.hidden = true; contTab.innerHTML = ""; }
         }
       }
 
