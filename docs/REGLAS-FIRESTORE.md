@@ -68,10 +68,18 @@ pida correo y clave.
 
 ## Probado antes de entregarlo
 
-Las reglas se probaron con el emulador de Firebase (entorno de prueba en el equipo,
-**no** la base real):
+Las reglas se probaron contra el **emulador de Firebase** (copia desechable en el
+equipo, **no** la base real), por su API REST, con el emulador de Autenticacion
+activado para la version con sesion:
 
-- `firestore.rules`: crear, leer, editar y borrar una propuesta valida pasan; se
-  rechazan 8 datos invalidos.
-- `firestore.rules-sesion`: compila y **niega** crear, leer y listar cuando no hay
-  sesion, que es lo que debe hacer.
+- `firestore.rules` — **12/12 en verde**: crear, leer y borrar una propuesta valida
+  pasan; se rechazan 8 datos invalidos (campos faltantes, campo inventado, costo con
+  texto, costo negativo, contacto vacio, sin ref, ref muy corta, notas enormes) y la
+  escritura en otra coleccion.
+- `firestore.rules-sesion` — **5/5 en verde**: sin sesion se rechaza crear y leer;
+  con sesion anonima se crea y se borra; y aun con sesion se siguen rechazando los
+  datos invalidos.
+
+La base real quedo intacta (2 propuestas). El validador reutilizable esta en
+`herramientas/validar-reglas.ts` (necesita el emulador corriendo; ver el encabezado
+del archivo).

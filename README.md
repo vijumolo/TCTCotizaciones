@@ -80,6 +80,12 @@ bun herramientas/verificar-ui.ts     # interfaz + capturas en herramientas/salid
 
 `verificar.ts` crea una propuesta de prueba y **la borra** al final; no deja datos.
 
+### Validar las reglas sin tocar la base real
+
+`herramientas/validar-reglas.ts` prueba `firestore.rules` y `firestore.rules-sesion`
+contra el **emulador** de Firebase (copia desechable). Requiere el emulador corriendo
+y apuntarlo a la regla que se prueba; los detalles estan en el encabezado del archivo.
+
 ## Formato de fechas y montos
 
 - Fechas en ISO (`YYYY-MM-DD`) en la base; en pantalla se muestran como "5 jun 2027".

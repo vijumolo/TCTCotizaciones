@@ -39,14 +39,14 @@ service cloud.firestore {
         && d.ref is string && d.ref.size() >= 3 && d.ref.size() <= 60
         && d.contacto is string && d.contacto.size() > 0 && d.contacto.size() <= 300
         && d.evento is string && d.evento.size() > 0 && d.evento.size() <= 300
-        && textoOpcional(d.telefono, 60)
-        && textoOpcional(d.ciudad, 120)
-        && textoOpcional(d.deporte, 60)
-        && textoOpcional(d.chip, 60)
-        && textoOpcional(d.fecha_inicio, 20)
-        && textoOpcional(d.fecha_fin, 20)
-        && textoOpcional(d.notas, 4000)
-        && textoOpcional(d.archivo_nombre, 400)
+        && textoOpcional(d.get('telefono', null), 60)
+        && textoOpcional(d.get('ciudad', null), 120)
+        && textoOpcional(d.get('deporte', null), 60)
+        && textoOpcional(d.get('chip', null), 60)
+        && textoOpcional(d.get('fecha_inicio', null), 20)
+        && textoOpcional(d.get('fecha_fin', null), 20)
+        && textoOpcional(d.get('notas', null), 4000)
+        && textoOpcional(d.get('archivo_nombre', null), 400)
         && (d.costo is int || d.costo is float) && d.costo >= 0
         && (d.anticipo is int || d.anticipo is float) && d.anticipo >= 0
         && d.alojamiento is string && d.alojamiento.size() <= 40
