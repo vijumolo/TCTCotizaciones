@@ -1,0 +1,415 @@
+/* =========================================================
+   Cotizaciones TCT · almacenamiento para el sitio publicado
+   =========================================================
+   En Vercel la app se publica como sitio estatico (sin servidor).
+   Este modulo habla directo con Cloud Firestore por su API REST y
+   expone en window.TCT_API las mismas operaciones que hacia el
+   servidor Bun, para que app.js no cambie de forma:
+
+     plantillas()  propuestas(params)  resumen()  baseDatos()
+     obtener(id)   crear(datos)  actualizar(id,datos)  eliminar(id)
+     importar(archivo,{guardar,id})   exportarCsv(params)
+
+   Si Firestore no responde (sin internet), se usa un respaldo en el
+   propio navegador (localStorage) para no perder el trabajo: el pie
+   de la app avisa cual de los dos se esta usando.
+   ========================================================= */
+import { analizarPropuesta } from "./tct-analisis.js";
+import { leerTextoDocumento } from "./tct-documentos.js";
+
+const COLECCION = (window.TCT && window.TCT.coleccion) || "propuestas_cronometrada_tct";
+const CFG = (window.TCT && window.TCT.firebase) || {};
+const API = "https://firestore.googleapis.com/v1";
+const CLAVE_RESPALDO = "tct-propuestas-respaldo";
+
+const ESTADOS = ["Borrador", "Enviada", "En negociacion", "Aceptada", "Rechazada", "Cancelada"];
+const DEPORTES = ["Trail Running", "MTB", "C.R.I.", "Road Race", "Ciclismo", "Atletismo", "Triatlon", "Duathlon", "Canicross", "Ultra", "Senderismo", "Otro"];
+const CHIPS = ["No Retornable", "Retornable", "Por definir"];
+const ALOJAMIENTOS = ["Si", "No", "Por definir"];
+
+/* ---------------------- Conversion Firestore REST --------------------- */
+
+function valorDeCampo(v) {
+  if (!v) return null;
+  if ("stringValue" in v) return v.stringValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return Number(v.doubleValue);
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("nullValue" in v) return null;
+  if ("timestampValue" in v) return v.timestampValue;
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(valorDeCampo);
+  if ("mapValue" in v) {
+    const o = {};
+    for (const [k, val] of Object.entries(v.mapValue.fields || {})) o[k] = valorDeCampo(val);
+    return o;
+  }
+  return null;
+}
+
+function aCampo(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === "string") return { stringValue: v };
+  if (typeof v === "boolean") return { booleanValue: v };
+  if (typeof v === "number") return Number.isInteger(v) ? { integerValue: v } : { doubleValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(aCampo) } };
+  return { mapValue: { fields: aCampos(v) } };
+}
+
+function aCampos(o) {
+  const salida = {};
+  for (const [k, v] of Object.entries(o)) {
+    if (v === undefined) continue;
+    salida[k] = aCampo(v);
+  }
+  return salida;
+}
+
+function aObjeto(doc) {
+  if (!doc || !doc.fields) return null;
+  const salida = { id: doc.name.split("/").pop() };
+  for (const [k, v] of Object.entries(doc.fields)) salida[k] = valorDeCampo(v);
+  return salida;
+}
+
+/* ----------------------------- Transporte ----------------------------- */
+
+let usarRespaldo = false;
+
+function peticion(metodo, ruta, cuerpo) {
+  const sep = ruta.includes("?") ? "&" : "?";
+  const url = `${API}/projects/${CFG.projectId}/databases/(default)/documents${ruta}${sep}key=${encodeURIComponent(CFG.apiKey)}`;
+  return fetch(url, {
+    method: metodo,
+    headers: { "content-type": "application/json" },
+    body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo),
+  }).then((r) => {
+    if (!r.ok) {
+      return r.text().then((t) => { throw new Error(`Firestore ${r.status}: ${t.slice(0, 300)}`); });
+    }
+    return r.status === 204 ? null : r.json();
+  });
+}
+
+/* --------------------------- Respaldo local --------------------------- */
+
+function leerRespaldo() {
+  try { return JSON.parse(localStorage.getItem(CLAVE_RESPALDO) || "[]"); } catch { return []; }
+}
+
+function guardarRespaldo(filas) {
+  try { localStorage.setItem(CLAVE_RESPALDO, JSON.stringify(filas)); } catch { /* sin espacio */ }
+}
+
+/* ------------------------------ Lecturas ------------------------------ */
+
+let cacheFilas = null;
+
+export function invalidarCache() { cacheFilas = null; }
+
+async function listarCrudo() {
+  if (cacheFilas) return cacheFilas;
+  try {
+    const r = await peticion("POST", ":runQuery", {
+      structuredQuery: { from: [{ collectionId: COLECCION }] },
+    });
+    const filas = (Array.isArray(r) ? r : []).map((f) => aObjeto(f.document)).filter(Boolean);
+    usarRespaldo = false;
+    cacheFilas = filas;
+    guardarRespaldo(filas);
+    return filas;
+  } catch (e) {
+    console.warn("[tienda] Firestore no respondio, se usa el respaldo local:", e.message);
+    usarRespaldo = true;
+    return leerRespaldo();
+  }
+}
+
+
+/* ------------------------------ Filtros ------------------------------- */
+
+export async function listar(filtros) {
+  let filas = (await listarCrudo()).slice();
+  const f = filtros || {};
+
+  if (f.q) {
+    const q = f.q.toLowerCase();
+    filas = filas.filter((p) => [p.contacto, p.evento, p.ciudad, p.ref, p.telefono, p.notas]
+      .some((v) => String(v || "").toLowerCase().includes(q)));
+  }
+  if (f.estado) filas = filas.filter((p) => p.estado === f.estado);
+  if (f.deporte) filas = filas.filter((p) => p.deporte === f.deporte);
+  if (f.chip) filas = filas.filter((p) => p.chip === f.chip);
+  if (f.alojamiento) filas = filas.filter((p) => p.alojamiento === f.alojamiento);
+  if (f.ciudad) { const c = f.ciudad.toLowerCase(); filas = filas.filter((p) => String(p.ciudad || "").toLowerCase().includes(c)); }
+  if (f.desde) filas = filas.filter((p) => (p.fecha_inicio || "") >= f.desde);
+  if (f.hasta) filas = filas.filter((p) => (p.fecha_inicio || "") <= f.hasta);
+  if (f.minCosto !== undefined) filas = filas.filter((p) => Number(p.costo) >= f.minCosto);
+  if (f.maxCosto !== undefined) filas = filas.filter((p) => Number(p.costo) <= f.maxCosto);
+
+  const campo = f.orden || "fecha_inicio";
+  const dir = f.dir === "desc" ? -1 : 1;
+  filas.sort((a, b) => {
+    const va = a[campo], vb = b[campo];
+    if (va === null || va === undefined || va === "") return 1;
+    if (vb === null || vb === undefined || vb === "") return -1;
+    if (typeof va === "number" && typeof vb === "number") return (va - vb) * dir;
+    return String(va).localeCompare(String(vb), "es") * dir;
+  });
+
+  const limite = Math.min(Math.max(f.limite || 200, 1), 1000);
+  const offset = Math.max(f.offset || 0, 0);
+  return filas.slice(offset, offset + limite);
+}
+
+export async function obtener(id) {
+  const enCache = (await listarCrudo()).find((p) => String(p.id) === String(id));
+  if (enCache && usarRespaldo) return enCache;
+  try {
+    const doc = await peticion("GET", `/${COLECCION}/${encodeURIComponent(id)}`);
+    return aObjeto(doc);
+  } catch {
+    return enCache || null;
+  }
+}
+
+/* ----------------------------- Utilidades ----------------------------- */
+
+function ahora() { return new Date().toISOString(); }
+
+function limpiar(v, max) {
+  const s = typeof v === "string" ? v.trim() : "";
+  return s.slice(0, max || 500);
+}
+
+/** Depura y valida los campos antes de guardar, igual que el servidor. */
+function preparar(datos, actual) {
+  const salida = {};
+  if (typeof datos.ref === "string" && datos.ref.trim()) salida.ref = limpiar(datos.ref, 60);
+  const editables = ["contacto", "telefono", "evento", "ciudad", "deporte", "chip",
+    "fecha_inicio", "fecha_fin", "costo", "alojamiento", "anticipo", "estado", "notas", "archivo_nombre"];
+  for (const campo of editables) {
+    if (!(campo in datos)) continue;
+    if (campo === "costo" || campo === "anticipo") {
+      const n = Number(String(datos[campo] ?? "").replace(/[^\d.-]/g, ""));
+      salida[campo] = Number.isFinite(n) ? n : 0;
+    } else if (campo === "alojamiento") {
+      salida[campo] = ALOJAMIENTOS.includes(datos[campo]) ? datos[campo] : (actual && actual.alojamiento) || "Por definir";
+    } else if (campo === "estado") {
+      salida[campo] = ESTADOS.includes(datos[campo]) ? datos[campo] : (actual && actual.estado) || "Borrador";
+    } else {
+      salida[campo] = limpiar(datos[campo], 4000) || null;
+    }
+  }
+  return salida;
+}
+
+async function siguienteRef() {
+  const anio = new Date().getFullYear();
+  const filas = await listarCrudo();
+  let mayor = 0;
+  for (const p of filas) {
+    const n = Number(String(p.ref || "").split("-").pop());
+    if (Number.isFinite(n) && n > mayor) mayor = n;
+  }
+  return `COT-${anio}-${String(mayor + 1).padStart(4, "0")}`;
+}
+
+/* ----------------------------- Escrituras ----------------------------- */
+
+/** Crea una propuesta. Devuelve el registro con su id de Firestore. */
+export async function crear(datos) {
+  const ahoraIso = ahora();
+  const ref = (typeof datos.ref === "string" && datos.ref.trim()) || await siguienteRef();
+  const registro = {
+    ref,
+    contacto: datos.contacto || "Sin nombre",
+    telefono: datos.telefono || null,
+    evento: datos.evento || "Sin evento",
+    ciudad: datos.ciudad || null,
+    deporte: datos.deporte || null,
+    chip: datos.chip || null,
+    fecha_inicio: datos.fecha_inicio || null,
+    fecha_fin: datos.fecha_fin || null,
+    costo: Number(datos.costo) || 0,
+    alojamiento: datos.alojamiento || "Por definir",
+    anticipo: Number(datos.anticipo) || 0,
+    estado: datos.estado || "Borrador",
+    notas: datos.notas || null,
+    archivo_nombre: datos.archivo_nombre || null,
+    creado_en: ahoraIso,
+    actualizado_en: ahoraIso,
+  };
+  const r = await peticion("POST", `/${COLECCION}`, { fields: aCampos(registro) });
+  const id = r.name.split("/").pop();
+  invalidarCache();
+  return { ...registro, id };
+}
+
+/** Actualiza una propuesta existente. */
+export async function actualizar(id, datos) {
+  const campos = Object.keys(datos).filter((k) => datos[k] !== undefined && k !== "id");
+  if (!campos.length) return obtener(id);
+  const mascara = campos.map((c) => `updateMask.fieldPaths=${encodeURIComponent(c)}`).join("&");
+  await peticion("PATCH", `/${COLECCION}/${encodeURIComponent(id)}?${mascara}`, {
+    fields: aCampos({ ...datos, actualizado_en: ahora() }),
+  });
+  invalidarCache();
+  return obtener(id);
+}
+
+/** Elimina una propuesta. Devuelve true si borro algo. */
+export async function eliminar(id) {
+  const actual = await obtener(id);
+  if (!actual) return false;
+  await peticion("DELETE", `/${COLECCION}/${encodeURIComponent(id)}`);
+  invalidarCache();
+  return true;
+}
+
+/* ------------------------------ Resumen ------------------------------- */
+
+async function resumen() {
+  const filas = await listarCrudo();
+  const porEstado = new Map(), porDeporte = new Map(), porCiudad = new Map();
+  let costoTotal = 0, anticipoTotal = 0, sinTelefono = 0, proximos30 = 0;
+  const hoy = new Date().toISOString().slice(0, 10);
+  const en30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+
+  for (const p of filas) {
+    costoTotal += Number(p.costo) || 0;
+    anticipoTotal += Number(p.anticipo) || 0;
+    if (!p.telefono) sinTelefono++;
+    if (p.fecha_inicio && p.fecha_inicio >= hoy && p.fecha_inicio <= en30) proximos30++;
+
+    const e = porEstado.get(p.estado) || { estado: p.estado, n: 0, costo: 0 };
+    e.n++; e.costo += Number(p.costo) || 0; porEstado.set(p.estado, e);
+
+    if (p.deporte) { const d = porDeporte.get(p.deporte) || { deporte: p.deporte, n: 0 }; d.n++; porDeporte.set(p.deporte, d); }
+    if (p.ciudad) { const c = porCiudad.get(p.ciudad) || { ciudad: p.ciudad, n: 0 }; c.n++; porCiudad.set(p.ciudad, c); }
+  }
+
+  const ordenadas = filas.filter((p) => p.fecha_inicio)
+    .sort((a, b) => String(a.fecha_inicio).localeCompare(String(b.fecha_inicio)));
+  const proximas = ordenadas.slice(0, 6).map((p) => ({
+    id: p.id, ref: p.ref, evento: p.evento, ciudad: p.ciudad,
+    fecha_inicio: p.fecha_inicio, costo: p.costo, estado: p.estado,
+  }));
+
+  return {
+    total: filas.length,
+    costo_total: costoTotal,
+    anticipo_total: anticipoTotal,
+    por_estado: [...porEstado.values()].sort((a, b) => b.n - a.n),
+    por_deporte: [...porDeporte.values()].sort((a, b) => b.n - a.n),
+    por_ciudad: [...porCiudad.values()].sort((a, b) => b.n - a.n).slice(0, 12),
+    proximos_eventos: proximas,
+    sin_telefono: sinTelefono,
+    eventos_proximos_30d: proximos30,
+  };
+}
+
+async function baseDatos() {
+  const filas = await listarCrudo();
+  return {
+    backend: usarRespaldo ? "respaldo-navegador" : "firestore",
+    detalle: usarRespaldo
+      ? "Respaldo en este navegador (Firestore no responde)"
+      : `Cloud Firestore · proyecto ${CFG.projectId} (web)`,
+    motor: usarRespaldo ? "Respaldo local del navegador" : "Cloud Firestore (Firebase)",
+    gratuita: true,
+    requiere_cuenta: !usarRespaldo,
+    requiere_navegador: true,
+    proyecto: CFG.projectId || null,
+    ruta: null,
+    tabla: COLECCION,
+    propuestas: filas.length,
+    firebase_configurado: !usarRespaldo,
+    firebase_motivo: usarRespaldo ? "Firestore no respondio; se usa el respaldo del navegador." : null,
+  };
+}
+
+function exportarCsv(filas) {
+  const cabeceras = ["Ref", "Contacto", "Telefono", "Evento", "Ciudad", "Deporte", "Chip", "Inicio", "Fin", "Costo", "Alojamiento", "Anticipo", "Estado"];
+  const lineas = filas.map((f) =>
+    [f.ref, f.contacto, f.telefono || "", f.evento, f.ciudad || "", f.deporte || "", f.chip || "",
+      f.fecha_inicio || "", f.fecha_fin || "", f.costo, f.alojamiento, f.anticipo, f.estado]
+      .map((v) => `"${String(v).replace(/"/g, '""')}"`).join(";"));
+  return "\ufeff" + [cabeceras.join(";"), ...lineas].join("\r\n");
+}
+
+
+/* ------------------------------ Importar ------------------------------ */
+
+/**
+ * Lee un archivo (Word/PDF/texto) en el navegador, extrae los datos y, con
+ * guardar=true, crea la propuesta. Replica la respuesta de /api/importar.
+ */
+async function importarArchivo(archivo, guardar, id) {
+  const nombre = archivo.name || "documento";
+  const ext = (nombre.toLowerCase().split(".").pop() || "").trim();
+  if (!["docx", "doc", "pdf", "txt", "md", "rtf"].includes(ext)) {
+    throw new Error("Formato no soportado. Se aceptan .docx, .doc, .pdf, .txt y .rtf.");
+  }
+
+  const datos = new Uint8Array(await archivo.arrayBuffer());
+  const lectura = await leerTextoDocumento(ext, datos);
+  if (!lectura.texto.trim()) {
+    throw new Error("El archivo no tiene texto legible. Si es un PDF escaneado, hay que pasarlo a texto o escribir los datos a mano.");
+  }
+
+  const detectado = analizarPropuesta(lectura.texto, lectura.metodo);
+  let propuesta = null;
+
+  if (id) {
+    const actual = await obtener(id);
+    if (!actual) throw new Error("La propuesta que se quiere actualizar no existe.");
+    const cambios = {};
+    for (const [k, v] of Object.entries(detectado)) {
+      if (k === "campos_fuente" || k === "texto" || k === "metodo") continue;
+      if (v === undefined || v === null || v === "") continue;
+      cambios[k] = v;
+    }
+    cambios.archivo_nombre = nombre;
+    propuesta = await actualizar(id, preparar(cambios, actual));
+  } else if (guardar) {
+    propuesta = await crear(preparar({
+      contacto: detectado.contacto, telefono: detectado.telefono, evento: detectado.evento,
+      ciudad: detectado.ciudad, deporte: detectado.deporte, chip: detectado.chip,
+      fecha_inicio: detectado.fecha_inicio, fecha_fin: detectado.fecha_fin,
+      costo: detectado.costo, alojamiento: detectado.alojamiento, anticipo: detectado.anticipo,
+      notas: detectado.notas, archivo_nombre: nombre,
+    }));
+  }
+
+  return { detectado, archivo: { nombre, metodo: lectura.metodo, guardado_en: null }, propuesta };
+}
+
+/* ------------------------- API compatible con app.js ------------------ */
+
+function leerFiltrosDeQuery(params) {
+  const t = (k) => (params.get(k) || "").trim();
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : undefined; };
+  return {
+    q: t("q"), estado: t("estado"), deporte: t("deporte"), chip: t("chip"),
+    alojamiento: t("alojamiento"), ciudad: t("ciudad"), desde: t("desde"), hasta: t("hasta"),
+    minCosto: params.get("min_costo") ? num(params.get("min_costo")) : undefined,
+    maxCosto: params.get("max_costo") ? num(params.get("max_costo")) : undefined,
+    orden: t("orden") || "fecha_inicio",
+    dir: t("dir") === "desc" ? "desc" : "asc",
+    limite: num(params.get("limite")) || 200,
+    offset: num(params.get("offset")) || 0,
+  };
+}
+
+window.TCT_API = {
+  plantillas: () => Promise.resolve({ estados: ESTADOS, deportes: DEPORTES, chips: CHIPS, alojamientos: ALOJAMIENTOS }),
+  propuestas: (params) => listar(leerFiltrosDeQuery(params || new URLSearchParams())),
+  resumen: () => resumen(),
+  baseDatos: () => baseDatos(),
+  obtener: (id) => obtener(id),
+  crear: (datos) => crear(preparar(datos, null)),
+  actualizar: (id, datos) => actualizar(id, datos),
+  eliminar: (id) => eliminar(id),
+  importar: (archivo, opciones) => importarArchivo(archivo, !!(opciones && opciones.guardar), opciones && opciones.id),
+  exportarCsv: (params) => listar(leerFiltrosDeQuery(params || new URLSearchParams())).then(exportarCsv),
+};

@@ -1,0 +1,67 @@
+rules_version = '2';
+
+// =========================================================
+// Cotizaciones TCT · reglas de Cloud Firestore
+// =========================================================
+// La app es un sitio estatico: el navegador habla directo con
+// Firestore usando la "web API key" (publica). Estas reglas NO
+// vuelven privada la informacion (no hay inicio de sesion), pero
+// si cierran la base a datos validos: cualquiera puede escribir
+// una propuesta correcta, pero no puede meter basura ni romper la
+// coleccion. Para privado de verdad, ver docs/REGLAS-FIRESTORE.md.
+// =========================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function camposPropuesta() {
+      return [
+        'ref', 'contacto', 'telefono', 'evento', 'ciudad', 'deporte', 'chip',
+        'fecha_inicio', 'fecha_fin', 'costo', 'alojamiento', 'anticipo',
+        'estado', 'notas', 'archivo_nombre', 'creado_en', 'actualizado_en'
+      ];
+    }
+
+    function camposObligatorios() {
+      return ['ref', 'contacto', 'evento', 'costo', 'alojamiento', 'anticipo',
+              'estado', 'creado_en', 'actualizado_en'];
+    }
+
+    function textoOpcional(v, maximo) {
+      return v == null || (v is string && v.size() <= maximo);
+    }
+
+    function propuestaValida(d) {
+      return d.keys().hasOnly(camposPropuesta())
+        && d.keys().hasAll(camposObligatorios())
+        && d.ref is string && d.ref.size() >= 3 && d.ref.size() <= 60
+        && d.contacto is string && d.contacto.size() > 0 && d.contacto.size() <= 300
+        && d.evento is string && d.evento.size() > 0 && d.evento.size() <= 300
+        && textoOpcional(d.telefono, 60)
+        && textoOpcional(d.ciudad, 120)
+        && textoOpcional(d.deporte, 60)
+        && textoOpcional(d.chip, 60)
+        && textoOpcional(d.fecha_inicio, 20)
+        && textoOpcional(d.fecha_fin, 20)
+        && textoOpcional(d.notas, 4000)
+        && textoOpcional(d.archivo_nombre, 400)
+        && (d.costo is int || d.costo is float) && d.costo >= 0
+        && (d.anticipo is int || d.anticipo is float) && d.anticipo >= 0
+        && d.alojamiento is string && d.alojamiento.size() <= 40
+        && d.estado is string && d.estado.size() <= 40
+        && d.creado_en is string && d.creado_en.size() <= 40
+        && d.actualizado_en is string && d.actualizado_en.size() <= 40;
+    }
+
+    match /propuestas_cronometrada_tct/{propuestaId} {
+      allow read: if true;
+      allow create, update: if propuestaValida(request.resource.data);
+      allow delete: if true;
+    }
+
+    // Cualquier otra ruta de la base, cerrada.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

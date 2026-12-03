@@ -1,0 +1,29 @@
+# Dependencias (por si acaso)
+node_modules
+
+# Salidas de build
+out
+dist
+*.tgz
+
+# Credenciales de Firebase: NUNCA subir la cuenta de servicio
+.secrets
+*service-account*.json
+serviceAccount*.json
+
+# Archivos de ejecucion local
+*.log
+*.sqlite
+log
+subidas/
+temporal/
+tmp/
+
+# Sistema y editores
+.DS_Store
+.idea
+.vscode
+*.tsbuildinfo
+
+# Pruebas locales generadas
+/herramientas/salida/

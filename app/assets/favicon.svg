@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="16" fill="#232128"/>
+  <rect x="8" y="8" width="48" height="48" rx="11" fill="none" stroke="#f2f1f3" stroke-opacity=".5"/>
+  <text x="32" y="38" text-anchor="middle" font-family="Arial Narrow, Arial, sans-serif" font-size="20" font-weight="700" letter-spacing="1" fill="#f2f1f3">TCT</text>
+  <path d="M16 50l8-11 5 6 6-9 10 14" fill="none" stroke="#f3cd63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14 52c6-6 10-2 14-6s8-10 12-6" fill="none" stroke="#bba3e0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

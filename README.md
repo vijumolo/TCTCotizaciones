@@ -1,0 +1,75 @@
+# Cotizaciones TCT
+
+App responsiva para llevar el control de las cotizaciones y propuestas de prestacion
+de servicios de cronometrada de TCT (Timers Colombia's Team).
+
+- **Un solo modo:** sitio estatico. El navegador habla directo con **Cloud Firestore**.
+  No hay servidor ni API; por eso funciona igual en esta carpeta que en Vercel.
+- **Importacion:** se sube la propuesta en **Word (.docx)** o **PDF** y la app extrae
+  sola los datos (contacto, evento, ciudad, fechas, deporte, chip, costo, alojamiento,
+  anticipo).
+- **Colores:** ceniza, amarillos y lilas brillantes.
+
+## Estructura
+
+```
+app/                        la app (HTML, CSS y JS sin frameworks)
+  index.html                la pagina
+  config.js                 credenciales web de Firebase (proyecto y coleccion)
+  assets/
+    app.js                  logica de la app (listar, crear, editar, borrar, exportar)
+    tct-tienda.js           acceso a Firestore por su API REST (window.TCT_API)
+    tct-documentos.js       lee Word/PDF en el navegador (mammoth y pdf.js)
+    tct-analisis.js         extrae los datos del texto
+    styles.css              estilos
+    fonts/                  tipografias locales
+  vendor/                   mammoth y pdf.js (para leer documentos en el navegador)
+firestore.rules             permisos de la base
+firebase.json               para publicar las reglas con el CLI de Firebase
+vercel.json                 configuracion del sitio estatico
+ver-app.bat                 abrir la app en este equipo (servidor local de pruebas)
+herramientas/
+  servidor-local.ts         servidor estatico minimo para probar en el equipo
+  verificar.ts              prueba end-to-end contra Firestore (11 comprobaciones)
+  verificar-ui.ts           prueba de interfaz con capturas (escritorio y movil)
+pruebas/                    documentos de ejemplo para probar la importacion
+docs/                       guias
+```
+
+## Ver la app en este equipo
+
+Doble clic en **`ver-app.bat`**, o:
+
+```
+bun herramientas/servidor-local.ts
+```
+
+Luego abre `http://127.0.0.1:8787`. Esto es solo para probar en el equipo; en Vercel
+el sitio se sirve solo, sin este paso.
+
+## Publicar en Vercel
+
+Guia paso a paso: **[docs/PUBLICAR-EN-VERCEL.md](docs/PUBLICAR-EN-VERCEL.md)**.
+
+## Permisos de Firestore
+
+Las reglas ya estan escritas; hay que publicarlas una vez:
+**[docs/REGLAS-FIRESTORE.md](docs/REGLAS-FIRESTORE.md)**.
+
+## Probar
+
+Con el servidor local arriba (`ver-app.bat`) y un Chrome con depuracion remota en el
+puerto 9222:
+
+```
+bun herramientas/verificar.ts        # 11 comprobaciones contra Firestore
+bun herramientas/verificar-ui.ts     # interfaz + capturas en herramientas/salida/
+```
+
+`verificar.ts` crea una propuesta de prueba y **la borra** al final; no deja datos.
+
+## Formato de fechas y montos
+
+- Fechas en ISO (`YYYY-MM-DD`) en la base; en pantalla se muestran como "5 jun 2027".
+- Montos en pesos colombianos, sin simbolo en la base (11740000), con formato en
+  pantalla ($ 11.740.000).
