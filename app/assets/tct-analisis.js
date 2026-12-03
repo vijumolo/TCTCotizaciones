@@ -99,7 +99,8 @@ function parseMonto(texto) {
   if (!texto)
     return null;
   let t = texto.toLowerCase().replace(/\s/g, "").replace(/cop\b/, "");
-  t = t.replace(/(\d)'(\d)/g, "$1$2");
+  // Apostrofos que Word/tipografia usan como separador de miles: ' ’ ‘ ′.
+  t = t.replace(/[\u2018\u2019\u02bc\u2032]/g, "'").replace(/(\d)'(\d)/g, "$1$2");
   const sufijos = [
     [/(\d(?:[\d.,]*\d)?)m$/, 1e6],
     [/(\d(?:[\d.,]*\d)?)k$/, 1000]
@@ -119,6 +120,9 @@ function parseMonto(texto) {
 }
 function parseDecimal(s) {
   let t = s.replace(/[^\d.,-]/g, "");
+  // Quita separadores que quedan al final (por ejemplo el punto de la frase:
+  // "5'200.000." -> "5'200.000"), que antes rompian el numero.
+  t = t.replace(/[.,]+$/, "");
   if (!t)
     return null;
   const neg = t.startsWith("-");
@@ -259,7 +263,7 @@ function detectarAlojamiento(mapa, texto) {
 function detectarDestinatario(lineas) {
   for (let i = 0;i < lineas.length; i++) {
     const l = lineas[i].trim();
-    if (!/^(señor|senora|senorita|sr\.?|sra\.?)\b/i.test(l))
+    if (!/^(se[ñn]or(?:a|ita)?|sr\.?|sra\.?|d[ñn]a\.?)\b/i.test(l))
       continue;
     for (let j = i + 1;j <= Math.min(i + 4, lineas.length - 1); j++) {
       const cand = lineas[j].trim();
@@ -457,6 +461,38 @@ function detectarParticipantes(texto) {
   }
   return;
 }
+/**
+ * Costo escrito en una frase (no como "costo: valor"): por ejemplo
+ * "el costo neto del servicio ... es de $ 5'200.000". Se elige el monto
+ * mas parecido al total del servicio y se descartan los precios por unidad
+ * (chip adicional, por participante, por punto), que no son el costo total.
+ */
+function detectarCostoEnTexto(texto) {
+  const t = texto.replace(/\s+/g, " ");
+  const candidatos = [];
+  for (const m of t.matchAll(/\b(costo|valor|precio)\b[^.]{0,140}?\$\s*([\d][\d.,'\u2018\u2019\u02bc\u2032]*)/gi)) {
+    const frag = m[0];
+    const monto = parseMonto(m[2]);
+    if (monto === null || monto <= 0)
+      continue;
+    let peso = 0;
+    if (/costo\s+(neto\s+)?(del\s+)?servicio/i.test(frag))
+      peso += 3;
+    if (/\bneto\b/i.test(frag))
+      peso += 1;
+    if (/\btotal\b/i.test(frag))
+      peso += 2;
+    if (/\bpara\s+[\d.,]+\s+participantes/i.test(frag))
+      peso += 1;
+    if (/\b(adicional|cada\s+uno|por\s+punto|por\s+participante|unidad)\b/i.test(frag))
+      peso -= 2;
+    candidatos.push({ monto, peso });
+  }
+  if (!candidatos.length)
+    return null;
+  candidatos.sort((a, b) => b.peso - a.peso || b.monto - a.monto);
+  return candidatos[0].monto;
+}
 function analizarPropuesta(texto, metodo = "") {
   const limpio = normalizar(texto);
   const conTabs = normalizarConservandoTabs(texto);
@@ -588,6 +624,13 @@ function analizarPropuesta(texto, metodo = "") {
   if (costo) {
     salida.costo = costo.valor;
     fuente.costo = costo.clave;
+  }
+  if (salida.costo === undefined) {
+    const cTexto = detectarCostoEnTexto(limpio);
+    if (cTexto !== null) {
+      salida.costo = cTexto;
+      fuente.costo = "costo en el texto (frase)";
+    }
   }
   const ant = buscarMonto(mapa, [
     "valor del anticipo",

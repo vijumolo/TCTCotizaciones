@@ -21,7 +21,8 @@ app/                        la app (HTML, CSS y JS sin frameworks)
     tct-tienda.js           acceso a Firestore por su API REST (window.TCT_API)
     tct-documentos.js       lee Word/PDF en el navegador (mammoth y pdf.js).
                             Tambien saca las tablas de Excel incrustadas en el .docx.
-    tct-analisis.js         extrae los datos del texto
+    tct-analisis.js         extrae los datos del texto (incluye costo escrito en
+                            una frase, montos con apostrofos y tablas)
     styles.css              estilos
     fonts/                  tipografias locales
   vendor/                   mammoth y pdf.js (para leer documentos en el navegador)
@@ -79,6 +80,7 @@ puerto 9222:
 ```
 bun herramientas/verificar.ts        # 11 comprobaciones contra Firestore
 bun herramientas/verificar-ui.ts     # interfaz + capturas en herramientas/salida/
+bun herramientas/verificar-analisis.ts          # analizador de texto (sin navegador)
 bun herramientas/verificar-excel-incrustado.ts  # lee la tabla de Excel dentro del .docx
 ```
 
