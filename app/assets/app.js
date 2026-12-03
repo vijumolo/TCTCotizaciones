@@ -24,6 +24,7 @@
     dir: "asc",
     editandoId: null,
     detectados: null,
+    documentoHtml: "",
   };
 
   var $ = function (sel, raiz) { return (raiz || document).querySelector(sel); };
@@ -303,11 +304,15 @@
     estado.editandoId = id || null;
     $("#detect-box").hidden = true;
     estado.detectados = null;
+    estado.documentoHtml = "";
     mostrarEditor();
 
     if (id) {
       var p = estado.propuestas.filter(function (x) { return x.id === id; })[0];
       if (p) {
+        // Al editar una propuesta que ya tenia su documento guardado, se
+        // conserva para no perder la vista completa al guardar cambios.
+        estado.documentoHtml = p.documento_html || "";
         $("#editor-kicker").textContent = p.ref;
         $("#editor-titulo").textContent = "Editar propuesta";
         $("#p-ref").value = p.ref;
@@ -369,6 +374,9 @@
       toast("El contacto y el evento son obligatorios.");
       return;
     }
+    // Si la propuesta se cargo desde un archivo, se guarda tambien el
+    // documento completo (texto, tablas e imagenes) para poder verlo luego.
+    if (estado.documentoHtml) cuerpo.documento_html = estado.documentoHtml;
 
     var t = tienda();
     var accion = estado.editandoId
@@ -482,6 +490,7 @@
     tienda().importar(archivo, { guardar: false })
       .then(function (res) {
         var d = res.detectado || {};
+        estado.documentoHtml = res.documento_html || "";
         var nombres = {
           contacto: "Contacto", evento: "Evento", ciudad: "Ciudad",
           telefono: "Teléfono", deporte: "Deporte", chip: "Chip",

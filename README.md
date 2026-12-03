@@ -85,6 +85,7 @@ bun herramientas/verificar-ui.ts     # interfaz + capturas en herramientas/salid
 bun herramientas/verificar-analisis.ts          # analizador de texto (sin navegador)
 bun herramientas/verificar-excel-incrustado.ts  # lee la tabla de Excel dentro del .docx
 bun herramientas/verificar-lista-documento.ts   # listado (Ref/Contacto/Evento) y propuesta completa
+bun herramientas/verificar-flujo-importacion.ts # importar por la interfaz y guardar con el documento
 ```
 
 `verificar.ts` crea una propuesta de prueba y **la borra** al final; no deja datos.
