@@ -194,6 +194,7 @@ function detectarDeporte(texto) {
     ["Canicross", /\bcanicross\b/],
     ["Ultra", /\bultra\b/],
     ["Senderismo", /\bsenderismo\b|\btrekking\b|\bhiking\b/],
+    ["Ciclismo", /\bciclismo\b|\bciclistico\b/],
     ["Running", /\brunning\b|\bcarrera\b/]
   ];
   for (const [nombre, re] of reglas) {
@@ -325,12 +326,13 @@ function detectarOrganizacionYCiudad(lineas) {
     if (cand.length > 60)
       break;
     const palabras = cand.split(/\s+/).length;
-    const conDepartamento = /\([A-Za-z]{2,6}\)/.test(cand);
+    const conDepartamento = /\([A-Za-zÁÉÍÓÚÑáéíóúñ]{2,20}\)/.test(cand);
     const conComa = cand.includes(",");
     const esUnaPalabra = palabras === 1;
     const conGentilicio = /^(.+?)\s+(D\.?C\.?|D\.?E\.?)$/i.test(cand);
     if (!out.ciudad && (conDepartamento || conComa || esUnaPalabra || conGentilicio) && !/^(TCT|Timers)/i.test(cand)) {
-      out.ciudad = cand;
+      // La sede suele venir como "Ciudad (Departamento)": se deja solo la ciudad.
+      out.ciudad = cand.replace(/\s*\([^)]*\)\s*$/, "").trim() || cand;
       continue;
     }
     if (!out.organizacion)
@@ -433,13 +435,14 @@ function leerTablaPrecios(lineas) {
     const etiqueta = fila[indice];
     if (!etiqueta)
       continue;
+    // Cada columna de precio da una entrada, para no perder los rangos de
+    // participantes (por ejemplo "Hasta 800", "Hasta 1000").
     for (let j = 0;j < fila.length; j++) {
       if (j === indice)
         continue;
       const monto = parseMonto(fila[j]);
-      if (monto !== null && monto > 1e5) {
-        filas.push({ participantes: etiqueta, costo: monto });
-        break;
+      if (monto !== null && monto >= 1000) {
+        filas.push({ participantes: etiqueta, columna: cols[j] || "", costo: monto });
       }
     }
   }

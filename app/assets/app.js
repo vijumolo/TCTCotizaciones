@@ -482,8 +482,11 @@
           }
         });
         if (d.tabla_precios && d.tabla_precios.length) {
-          lista.push("<li><b>Tabla</b><span>" +
-            d.tabla_precios.map(function (t) { return esc(t.participantes) + ": " + money(t.costo); }).join(" · ") +
+          lista.push("<li><b>Tabla de precios</b><span>" +
+            d.tabla_precios.map(function (t) {
+              var etq = t.columna ? t.participantes + " · " + t.columna : t.participantes;
+              return esc(etq) + ": " + money(t.costo);
+            }).join(" · ") +
             "</span></li>");
         }
 

@@ -52,10 +52,164 @@ function cargarPdfJs() {
 
 /* ------------------------------ DOCX ------------------------------ */
 
+/* ---------- Tablas de Excel incrustadas dentro del .docx ----------- *
+ * Word permite pegar una tabla de Excel como objeto incrustado: los
+ * datos NO quedan como texto del documento, sino dentro del propio .docx
+ * en word/embeddings/*.xlsx. mammoth no mira ahi, asi que esa tabla se
+ * perdia. Aqui se abre el .docx como ZIP, se busca el Excel de adentro y
+ * se devuelve su hoja como texto separado por tabuladores, para que el
+ * analizador la interprete igual que una tabla normal del documento.
+ * ------------------------------------------------------------------- */
+
+/** Lee un numero little-endian de n bytes desde la posicion o. */
+function leerEntero(b, o, n) {
+  let v = 0;
+  for (let i = n - 1; i >= 0; i--) v = v * 256 + b[o + i];
+  return v;
+}
+
+/** Descomprime un bloque del ZIP (0 = sin comprimir, 8 = deflate). */
+async function desinflar(datos, metodo) {
+  if (metodo === 0) return datos;
+  if (metodo !== 8 || typeof DecompressionStream !== "function") return null;
+  const flujo = new Blob([datos]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(flujo).arrayBuffer());
+}
+
+/** Abre un ZIP (un .docx o un .xlsx) y da acceso a sus entradas. */
+function abrirZip(bytes) {
+  const b = bytes;
+  let eocd = -1;
+  const desde = Math.max(0, b.length - 66000);
+  for (let i = b.length - 22; i >= desde; i--) {
+    if (leerEntero(b, i, 4) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return null;
+  const total = leerEntero(b, eocd + 10, 2);
+  const inicio = leerEntero(b, eocd + 16, 4);
+  if (inicio === 0xffffffff) return null; // ZIP64: no se maneja
+  const entradas = new Map();
+  let off = inicio;
+  for (let n = 0; n < total; n++) {
+    if (leerEntero(b, off, 4) !== 0x02014b50) break;
+    const metodo = leerEntero(b, off + 10, 2);
+    const comprimido = leerEntero(b, off + 20, 4);
+    const nl = leerEntero(b, off + 28, 2);
+    const el = leerEntero(b, off + 30, 2);
+    const cl = leerEntero(b, off + 32, 2);
+    const local = leerEntero(b, off + 42, 4);
+    const nombre = new TextDecoder("utf-8").decode(b.subarray(off + 46, off + 46 + nl));
+    entradas.set(nombre, { metodo, comprimido, local });
+    off += 46 + nl + el + cl;
+  }
+  return {
+    nombres: [...entradas.keys()],
+    async leer(nombre) {
+      const e = entradas.get(nombre);
+      if (!e) return null;
+      const nl = leerEntero(b, e.local + 26, 2);
+      const el = leerEntero(b, e.local + 28, 2);
+      const ini = e.local + 30 + nl + el;
+      return desinflar(b.subarray(ini, ini + e.comprimido), e.metodo);
+    },
+  };
+}
+
+/** Convierte las entidades XML basicas a texto. */
+function desescaparXml(s) {
+  return String(s)
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&amp;/g, "&");
+}
+
+const numeroDeHoja = (nombre) => Number((nombre.match(/sheet(\d+)\.xml/i) || [])[1] || 0);
+
+/**
+ * Convierte un libro de Excel (.xlsx) en texto: una linea por fila y las
+ * celdas separadas por tabuladores (lo que necesita leerTablaPrecios).
+ */
+async function excelATextoTabla(bytes) {
+  const zip = abrirZip(bytes);
+  if (!zip) return "";
+  const cadenas = [];
+  const ss = await zip.leer("xl/sharedStrings.xml");
+  if (ss) {
+    const xml = new TextDecoder("utf-8").decode(ss);
+    for (const si of xml.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) {
+      const t = [...si[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join("");
+      cadenas.push(desescaparXml(t));
+    }
+  }
+  const hojas = zip.nombres.filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/i.test(n)).sort((a, b) => numeroDeHoja(a) - numeroDeHoja(b));
+  const bloques = [];
+  for (const nombre of hojas) {
+    const bytesHoja = await zip.leer(nombre);
+    if (!bytesHoja) continue;
+    const xml = new TextDecoder("utf-8").decode(bytesHoja);
+    const filas = [];
+    for (const rm of xml.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+      const celdas = [];
+      let col = 0;
+      for (const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const attrs = cm[1] || "";
+        const cuerpo = cm[2] || "";
+        const ref = (attrs.match(/\br="([A-Z]+)\d+"/) || [])[1] || "";
+        let idx = 0;
+        for (const ch of ref) idx = idx * 26 + (ch.charCodeAt(0) - 64);
+        idx = idx > 0 ? idx - 1 : col;
+        while (col < idx) { celdas.push(""); col++; }
+        const tipo = (attrs.match(/\bt="([^"]+)"/) || [])[1] || "";
+        let valor = "";
+        if (tipo === "inlineStr") {
+          valor = [...cuerpo.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join("");
+        } else {
+          const v = (cuerpo.match(/<v\b[^>]*>([\s\S]*?)<\/v>/) || [])[1] ?? "";
+          valor = tipo === "s" ? (cadenas[Number(v)] ?? "") : v;
+        }
+        celdas.push(desescaparXml(valor).trim());
+        col++;
+      }
+      if (celdas.some((c) => c !== "")) filas.push(celdas);
+    }
+    if (filas.length) bloques.push(filas.map((f) => f.join("\t")).join("\n"));
+  }
+  return bloques.join("\n");
+}
+
+/** Saca el texto de todas las tablas de Excel incrustadas en el .docx. */
+async function tablasExcelIncrustadas(datos) {
+  const zip = abrirZip(datos);
+  if (!zip) return "";
+  const partes = [];
+  for (const nombre of zip.nombres) {
+    if (!/^word\/embeddings\/.*\.xlsx$/i.test(nombre)) continue;
+    const bytes = await zip.leer(nombre);
+    if (!bytes) continue;
+    const tabla = await excelATextoTabla(bytes);
+    if (tabla.trim()) partes.push(tabla);
+  }
+  return partes.join("\n");
+}
+
 async function textoDeDocx(datos) {
-  const mammoth = await cargarMammoth();
-  const r = await mammoth.extractRawText({ arrayBuffer: datos.buffer.slice(datos.byteOffset, datos.byteOffset + datos.byteLength) });
-  return (r.value || "").replace(/\r/g, "");
+  let texto = "";
+  try {
+    const mammoth = await cargarMammoth();
+    const r = await mammoth.extractRawText({ arrayBuffer: datos.buffer.slice(datos.byteOffset, datos.byteOffset + datos.byteLength) });
+    texto = (r.value || "").replace(/\r/g, "");
+  } catch {
+    // mammoth puede tropezar con objetos incrustados (Excel, imagenes EMF).
+    // Eso no debe tumbar la importacion: abajo se intenta leer igual el Excel.
+    texto = "";
+  }
+  try {
+    const tablas = await tablasExcelIncrustadas(datos);
+    if (tablas) texto = (texto ? texto + "\n\n" : "") + tablas + "\n";
+  } catch { /* si algo falla aqui, se conserva lo que ya dio mammoth */ }
+  if (!texto.trim()) throw new Error("No se pudo leer el texto del documento.");
+  return texto;
 }
 
 /* ------------------------------- PDF ------------------------------ */

@@ -51,7 +51,7 @@ async function shot(c: CDP, nombre: string) {
   const overflow = await c.eval(`document.documentElement.scrollWidth > document.documentElement.clientWidth + 1`);
   log("movil 390: sin scroll horizontal", overflow === false, "overflowX=" + overflow);
   const filas = await c.eval(`document.querySelectorAll('#lista-propuestas .result').length`);
-  log("movil 390: lista visible", Number(filas) === 2, "filas=" + filas);
+  log("movil 390: lista visible", Number(filas) >= 1, "filas=" + filas);
   log("movil 390: captura", await shot(c, "movil-390.png"));
   c.ws.close();
 }
@@ -59,6 +59,8 @@ async function shot(c: CDP, nombre: string) {
 // ---- Clics reales: crear a mano, guardar, ver en lista, borrar ----
 {
   const c = await abrir(1440, 900);
+  // Cuantas propuestas hay antes (dato real de la base, no un numero fijo).
+  const antes = Number(await c.eval(`document.querySelectorAll('#lista-propuestas .result').length`));
   // Abrir el editor con el boton real.
   await c.eval(`document.getElementById('btn-nueva').click()`);
   await Bun.sleep(600);
@@ -75,16 +77,16 @@ async function shot(c: CDP, nombre: string) {
   await Bun.sleep(3000);
   const enLista = await c.eval(`Array.from(document.querySelectorAll('#lista-propuestas .result')).some(function(r){return r.textContent.indexOf('ZZ UI CLIC')>=0;})`);
   log("guardar desde el formulario agrega a la lista", enLista === true);
-  const pie = await c.eval(`document.getElementById('total-vista').textContent`);
-  log("la lista quedo con 3 propuestas", String(pie) === "3", "total=" + pie);
+  const pie = Number(await c.eval(`document.getElementById('total-vista').textContent`));
+  log("la lista queda con una mas", pie === antes + 1, "antes=" + antes + " despues=" + pie);
   log("escritorio: captura con la nueva propuesta", await shot(c, "escritorio-1440-lista.png"));
 
   // Limpiar: borrar la de prueba por la capa de datos.
   await c.eval(`(async function(){ var f=await window.TCT_API.propuestas(new URLSearchParams()); var p=f.find(function(x){return x.contacto==='ZZ UI CLIC';}); if(p) await window.TCT_API.eliminar(p.id); })()`);
   await c.eval(`document.getElementById('btn-refrescar').click()`);
   await Bun.sleep(2500);
-  const total = await c.eval(`document.getElementById('total-vista').textContent`);
-  log("la base vuelve a 2 propuestas", String(total) === "2", "total=" + total);
+  const total = Number(await c.eval(`document.getElementById('total-vista').textContent`));
+  log("la base vuelve al conteo inicial", total === antes, "total=" + total);
   c.ws.close();
 }
 
