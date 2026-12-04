@@ -35,7 +35,7 @@ log("costo en frase = 5.200.000 (no el precio por chip/punto)", a.costo === 5200
 log("anticipo = 70% del costo", a.anticipo === 3640000, "anticipo=" + a.anticipo);
 log("contacto reconoce 'Se\u00f1ora'", a.contacto === "MAYERLY CUARTAS", "contacto=" + a.contacto);
 log("ciudad = Bucaramanga (no el origen de la carta)", a.ciudad === "Bucaramanga", "ciudad=" + a.ciudad);
-log("deporte = MTB", a.deporte === "MTB", "deporte=" + a.deporte);
+log("deporte = MTB Ciclismo", a.deporte === "MTB Ciclismo", "deporte=" + a.deporte);
 log("chip = Retornable", a.chip === "Retornable", "chip=" + a.chip);
 log("participantes = 200", a.participantes === 200, "participantes=" + a.participantes);
 
@@ -49,6 +49,25 @@ const textoTabla = [
 ].join("\n");
 const b: any = analizarPropuesta(textoTabla, "test");
 log("costo desde tabla de texto = 9.800.000", b.costo === 9800000, "costo=" + b.costo);
+
+// ---------- Tipos de deporte (lista oficial de TCT) ----------
+const deportes: [string, string][] = [
+  ["evento de Trail Running en Villeta", "Trail Running"],
+  ["carrera de Running 10K", "Running"],
+  ["prueba de MTB en Sopo", "MTB Ciclismo"],
+  ["mountain bike series", "MTB Ciclismo"],
+  ["Ciclismo Ruta: media maraton", "Ruta Ciclismo"],
+  ["a disputarse la CRI", "CRI"],
+  ["contra reloj individual", "CRI"],
+  ["CRE por equipos", "CRE"],
+  ["contra reloj por equipos", "CRE"],
+  ["duatlon de montana", "Duatlon"],
+  ["triatlon sprint", "Triatlon"],
+];
+for (const [texto, esperado] of deportes) {
+  const r: any = analizarPropuesta(texto, "test");
+  log(`deporte "${esperado}"`, r.deporte === esperado, "texto=" + texto + " -> " + r.deporte);
+}
 
 console.log(`\n=== ${fallos === 0 ? "Todo correcto" : fallos + " fallos"} ===`);
 process.exit(fallos ? 1 : 0);

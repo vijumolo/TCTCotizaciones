@@ -24,9 +24,50 @@ const API = "https://firestore.googleapis.com/v1";
 const CLAVE_RESPALDO = "tct-propuestas-respaldo";
 
 const ESTADOS = ["Borrador", "Enviada", "En negociación", "Aceptada", "Rechazada", "Cancelada"];
-const DEPORTES = ["Trail Running", "MTB", "C.R.I.", "Road Race", "Ciclismo", "Atletismo", "Triatlon", "Duathlon", "Canicross", "Ultra", "Senderismo", "Otro"];
+const DEPORTES = ["Trail Running", "Running", "MTB Ciclismo", "Ruta Ciclismo", "CRI", "CRE", "Duatlon", "Triatlon", "Otro"];
 const CHIPS = ["No Retornable", "Retornable", "Por definir"];
 const ALOJAMIENTOS = ["Si", "No", "Por definir"];
+
+// Valores que quedaron de versiones anteriores (o vienen escritos a mano):
+// se convierten al nombre de la lista actual para que el filtro y el editor
+// los reconozcan. Clave = texto normalizado (minusculas, sin tildes ni signos).
+const ALIAS_DEPORTE = {
+  "mtb": "MTB Ciclismo",
+  "bici de montana": "MTB Ciclismo",
+  "bicicleta de montana": "MTB Ciclismo",
+  "mountain bike": "MTB Ciclismo",
+  "ciclismo mtb": "MTB Ciclismo",
+  "ciclismo": "Ruta Ciclismo",
+  "ciclismo ruta": "Ruta Ciclismo",
+  "ruta": "Ruta Ciclismo",
+  "road race": "Ruta Ciclismo",
+  "cri": "CRI",
+  "c r i": "CRI",
+  "contra reloj individual": "CRI",
+  "cre": "CRE",
+  "c r e": "CRE",
+  "contra reloj equipos": "CRE",
+  "contra reloj por equipos": "CRE",
+  "duathlon": "Duatlon",
+  "triathlon": "Triatlon",
+  "trail": "Trail Running",
+  "trail run": "Trail Running",
+  "carrera": "Running",
+  "atletismo": "Running",
+  "canicross": "Otro",
+  "ultra": "Otro",
+  "senderismo": "Otro",
+};
+
+function normalizarDeporte(v) {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!s) return s;
+  if (DEPORTES.includes(s)) return s;
+  const clave = s.toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  return ALIAS_DEPORTE[clave] || s;
+}
 
 /* ---------------------- Conversion Firestore REST --------------------- */
 
@@ -245,6 +286,8 @@ function preparar(datos, actual) {
       salida[campo] = ALOJAMIENTOS.includes(datos[campo]) ? datos[campo] : (actual && actual.alojamiento) || "Por definir";
     } else if (campo === "estado") {
       salida[campo] = ESTADOS.includes(datos[campo]) ? datos[campo] : (actual && actual.estado) || "Borrador";
+    } else if (campo === "deporte") {
+      salida[campo] = limpiar(normalizarDeporte(datos[campo]), 60) || null;
     } else if (campo === "documento_html") {
       // El documento completo (con imagenes) puede ser largo; se guarda aparte
       // del limite normal de los campos de texto. Si viene vacio no se envia,
@@ -305,6 +348,9 @@ export async function crear(datos) {
 
 /** Actualiza una propuesta existente. */
 export async function actualizar(id, datos) {
+  // Se normaliza el deporte tambien aqui: el editor manda el valor directo
+  // (sin pasar por preparar), y asi nunca queda un nombre viejo guardado.
+  if (datos && "deporte" in datos && datos.deporte) datos = { ...datos, deporte: normalizarDeporte(datos.deporte) };
   const campos = Object.keys(datos).filter((k) => datos[k] !== undefined && k !== "id");
   if (!campos.length) return obtener(id);
   const mascara = campos.map((c) => `updateMask.fieldPaths=${encodeURIComponent(c)}`).join("&");

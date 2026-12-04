@@ -188,17 +188,13 @@ function iso(anio, mes, dia) {
 function detectarDeporte(texto) {
   const t = norm(texto);
   const reglas = [
-    ["Trail Running", /\btrail\s*(running|run)?\b/],
-    ["MTB", /\bmtb\b|\bmountain\s*bike\b|\bbike\b/],
-    ["C.R.I.", /\bc\s?\.?\s?r\s?\.?\s?i\s?\.?\b/],
-    ["Road Race", /\broad\s*(race|running)?\b|\bcircuit\b/],
-    ["Atletismo", /\batletismo\b|\btrack\b/],
-    ["Triatlon", /\btriatlon\b/],
-    ["Duathlon", /\bduatlon\b/],
-    ["Canicross", /\bcanicross\b/],
-    ["Ultra", /\bultra\b/],
-    ["Senderismo", /\bsenderismo\b|\btrekking\b|\bhiking\b/],
-    ["Ciclismo", /\bciclismo\b|\bciclistico\b/],
+    ["Trail Running", /\btrail\b/],
+    ["Duatlon", /\bduatlon\b|\bduathlon\b/],
+    ["Triatlon", /\btriatlon\b|\btriathlon\b/],
+    ["CRI", /\bc\s*r\s*i\b|\bcontra\s*reloj\s*individual\b/],
+    ["CRE", /\bc\s*r\s*e\b|\bcontra\s*reloj\s*(equipos|por\s*equipos)\b/],
+    ["MTB Ciclismo", /\bmtb\b|\bmountain\s*bike\b|\bbike\b|\bbici\s*de\s*montana\b/],
+    ["Ruta Ciclismo", /\bruta\b|\bciclismo\s*ruta\b|\broad\s*race\b/],
     ["Running", /\brunning\b|\bcarrera\b/]
   ];
   for (const [nombre, re] of reglas) {

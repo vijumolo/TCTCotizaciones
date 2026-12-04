@@ -80,6 +80,20 @@
     sel.innerHTML = html;
   }
 
+  /** Deja el select en un valor; si ese valor no existe entre las opciones
+   *  (por ejemplo un deporte guardado con un nombre viejo), lo agrega para no
+   *  perder el dato al editar. */
+  function fijarSelect(sel, valor) {
+    var v = valor == null ? "" : String(valor);
+    sel.value = v;
+    if (v && sel.value !== v) {
+      var opt = document.createElement("option");
+      opt.value = v; opt.textContent = v;
+      sel.appendChild(opt);
+      sel.value = v;
+    }
+  }
+
   function cargarPlantillas() {
     return tienda().plantillas().then(function (p) {
       estado.plantillas = p;
@@ -320,8 +334,8 @@
         $("#p-telefono").value = p.telefono || "";
         $("#p-evento").value = p.evento || "";
         $("#p-ciudad").value = p.ciudad || "";
-        $("#p-deporte").value = p.deporte || "";
-        $("#p-chip").value = p.chip || "";
+        fijarSelect($("#p-deporte"), p.deporte);
+        fijarSelect($("#p-chip"), p.chip);
         $("#p-inicio").value = p.fecha_inicio || "";
         $("#p-fin").value = p.fecha_fin || "";
         $("#p-costo").value = p.costo || "";
@@ -574,10 +588,10 @@
       if (d[k] !== undefined && d[k] !== null && d[k] !== "") {
         var el = $(mapa[k]);
         if (el.tagName === "SELECT") {
-          // Se aplica solo si esa opcion existe en la lista; asi un valor
-          // detectado que no este en el catalogo no deja el campo en blanco.
-          var existe = Array.prototype.some.call(el.options, function (o) { return o.value === d[k]; });
-          if (existe) el.value = d[k];
+          // Se usa fijarSelect: si el valor detectado no esta en la lista, se
+          // agrega una opcion para no dejar el campo en blanco (al guardar, la
+          // tienda normaliza el nombre al de la lista actual).
+          fijarSelect(el, d[k]);
         } else {
           el.value = d[k];
         }

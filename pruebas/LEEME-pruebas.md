@@ -28,7 +28,7 @@ Los dos deben dar **exactamente los mismos datos**:
 | Contacto | Julian Ramirez Ortega |
 | Evento | Mountain Bike Series Chapter 3 |
 | Ciudad | Sopo |
-| Deporte | MTB |
+| Deporte | MTB Ciclismo |
 | Chip | Retornable |
 | Fecha inicio | 5 jun 2027 |
 | Fecha fin | 6 jun 2027 |
@@ -53,7 +53,7 @@ incrustado), no como texto. Es el caso tipico de las propuestas de TCT.
 | Contacto | CAMILA TORRES RINCON |
 | Evento | MEDIA MARATON DEL CARIBE |
 | Ciudad | Barranquilla |
-| Deporte | Ciclismo |
+| Deporte | Ruta Ciclismo |
 | Fecha inicio / fin | 12 abr 2027 |
 | Costo (de la tabla, primera columna) | $ 13.900.000 |
 | Anticipo (70%) | $ 9.730.000 |
