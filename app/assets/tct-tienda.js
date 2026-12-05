@@ -23,10 +23,36 @@ const EXIGIR_SESION = !!(window.TCT && window.TCT.exigirSesion);
 const API = "https://firestore.googleapis.com/v1";
 const CLAVE_RESPALDO = "tct-propuestas-respaldo";
 
-const ESTADOS = ["Borrador", "Enviada", "En negociación", "Aceptada", "Rechazada", "Cancelada"];
+const ESTADOS = ["A considerar", "Revisado", "Enviado"];
 const DEPORTES = ["Trail Running", "Running", "MTB Ciclismo", "Ruta Ciclismo", "CRI", "CRE", "Duatlon", "Triatlon", "Otro"];
 const CHIPS = ["No Retornable", "Retornable", "Por definir"];
 const ALOJAMIENTOS = ["Si", "No", "Por definir"];
+
+// Estados de versiones anteriores: se convierten al estado nuevo para que las
+// propuestas ya guardadas se vean con el nombre actual. Clave = texto
+// normalizado (minusculas, sin tildes ni signos).
+const ALIAS_ESTADO = {
+  "borrador": "A considerar",
+  "a considerar": "A considerar",
+  "por considerar": "A considerar",
+  "nueva": "A considerar",
+  "revisado": "Revisado",
+  "en negociacion": "Revisado",
+  "revisar": "Revisado",
+  "enviado": "Enviado",
+  "enviada": "Enviado",
+  "aceptada": "Enviado",
+};
+
+function normalizarEstado(v) {
+  const s = typeof v === "string" ? v.trim() : "";
+  if (!s) return "A considerar";
+  if (ESTADOS.includes(s)) return s;
+  const clave = s.toLowerCase().normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  return ALIAS_ESTADO[clave] || "A considerar";
+}
 
 // Valores que quedaron de versiones anteriores (o vienen escritos a mano):
 // se convierten al nombre de la lista actual para que el filtro y el editor
@@ -110,6 +136,9 @@ function aObjeto(doc) {
   if (!doc || !doc.fields) return null;
   const salida = { id: doc.name.split("/").pop() };
   for (const [k, v] of Object.entries(doc.fields)) salida[k] = valorDeCampo(v);
+  // Los estados viejos ("Borrador", "Enviada"...) se muestran con el nombre
+  // actual ("A considerar", "Enviado"...), sin reescribir la base.
+  if (salida.estado) salida.estado = normalizarEstado(salida.estado);
   return salida;
 }
 
@@ -285,7 +314,7 @@ function preparar(datos, actual) {
     } else if (campo === "alojamiento") {
       salida[campo] = ALOJAMIENTOS.includes(datos[campo]) ? datos[campo] : (actual && actual.alojamiento) || "Por definir";
     } else if (campo === "estado") {
-      salida[campo] = ESTADOS.includes(datos[campo]) ? datos[campo] : (actual && actual.estado) || "Borrador";
+      salida[campo] = normalizarEstado(datos[campo] || (actual && actual.estado) || "A considerar");
     } else if (campo === "deporte") {
       salida[campo] = limpiar(normalizarDeporte(datos[campo]), 60) || null;
     } else if (campo === "documento_html") {
@@ -331,7 +360,7 @@ export async function crear(datos) {
     costo: Number(datos.costo) || 0,
     alojamiento: datos.alojamiento || "Por definir",
     anticipo: Number(datos.anticipo) || 0,
-    estado: datos.estado || "Borrador",
+    estado: normalizarEstado(datos.estado),
     notas: datos.notas || null,
     archivo_nombre: datos.archivo_nombre || null,
     creado_en: ahoraIso,
@@ -351,6 +380,7 @@ export async function actualizar(id, datos) {
   // Se normaliza el deporte tambien aqui: el editor manda el valor directo
   // (sin pasar por preparar), y asi nunca queda un nombre viejo guardado.
   if (datos && "deporte" in datos && datos.deporte) datos = { ...datos, deporte: normalizarDeporte(datos.deporte) };
+  if (datos && "estado" in datos && datos.estado) datos = { ...datos, estado: normalizarEstado(datos.estado) };
   const campos = Object.keys(datos).filter((k) => datos[k] !== undefined && k !== "id");
   if (!campos.length) return obtener(id);
   const mascara = campos.map((c) => `updateMask.fieldPaths=${encodeURIComponent(c)}`).join("&");

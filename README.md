@@ -8,8 +8,11 @@ de servicios de cronometrada de TCT (Timers Colombia's Team).
 - **Importacion:** se sube la propuesta en **Word (.docx)** o **PDF** y la app extrae
   sola los datos (contacto, evento, ciudad, fechas, deporte, chip, costo, alojamiento,
   anticipo).
-- **Listado:** Ref., Contacto y Evento. El resto y la **propuesta completa leida**
-  (texto, tablas e imagenes) se ven al abrir cada propuesta.
+- **Listado:** Ref., Contacto, Evento y **Estado**, con un color por estado. El
+  estado inicial **A considerar** parpadea para recordar que hay que revisarlo;
+  luego pasa a **Revisado** y a **Enviado**. El resto de los datos y la
+  **propuesta completa leida** (texto, tablas e imagenes) se ven al abrir cada
+  propuesta.
 - **Colores:** ceniza, amarillos y lilas brillantes.
 
 ## Estructura
@@ -86,6 +89,8 @@ bun herramientas/verificar-analisis.ts          # analizador de texto (sin naveg
 bun herramientas/verificar-excel-incrustado.ts  # lee la tabla de Excel dentro del .docx
 bun herramientas/verificar-lista-documento.ts   # listado (Ref/Contacto/Evento) y propuesta completa
 bun herramientas/verificar-flujo-importacion.ts # importar por la interfaz y guardar con el documento
+bun herramientas/verificar-deportes.ts          # lista de deportes del filtro y del editor
+bun herramientas/verificar-estados.ts           # estados (A considerar/Revisado/Enviado) y sus colores
 ```
 
 `verificar.ts` crea una propuesta de prueba y **la borra** al final; no deja datos.

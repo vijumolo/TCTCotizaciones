@@ -198,7 +198,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 .btn-reset:hover{text-decoration:underline}
 
 /* ---------- Tabla de propuestas ---------- */
-.table-head{display:grid;grid-template-columns:110px minmax(180px,1fr) minmax(200px,1.4fr) 92px;gap:16px;padding:12px 18px;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+.table-head{display:grid;grid-template-columns:110px minmax(170px,1fr) minmax(190px,1.3fr) 118px 92px;gap:16px;padding:12px 18px;font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
 .table-head button{display:inline-flex;align-items:center;gap:5px;font-size:inherit;font-weight:600;letter-spacing:inherit;text-transform:inherit;color:var(--muted);transition:color .16s;text-align:left}
 .table-head button:hover{color:var(--amarillo-oscuro)}
 .table-head button.is-on{color:var(--amarillo-oscuro)}
@@ -206,7 +206,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 .table-head button.is-on .ic{opacity:1}
 .table-head button.is-desc .ic{transform:rotate(180deg)}
 .result-list{border-bottom:1px solid var(--line-soft)}
-.result{position:relative;display:grid;grid-template-columns:110px minmax(180px,1fr) minmax(200px,1.4fr) 92px;gap:16px;align-items:center;padding:15px 18px;border-bottom:1px solid var(--line-soft);cursor:pointer;transition:background .16s}
+.result{position:relative;display:grid;grid-template-columns:110px minmax(170px,1fr) minmax(190px,1.3fr) 118px 92px;gap:16px;align-items:center;padding:15px 18px;border-bottom:1px solid var(--line-soft);cursor:pointer;transition:background .16s}
 .result:hover{background:rgba(251,250,252,.9)}
 .result:hover .r-nombre{color:var(--amarillo-oscuro)}
 .r-ref{font-family:var(--ff-display);font-size:15px;font-weight:600;letter-spacing:.04em;color:var(--amarillo-oscuro)}
@@ -228,13 +228,18 @@ ul,ol{margin:0;padding:0;list-style:none}
 .mini-btn:hover{background:var(--ink);border-color:var(--ink);color:var(--cream)}
 .mini-btn.is-danger:hover{background:#8d2a2a;border-color:#8d2a2a;color:#fff}
 
-.estado{display:inline-flex;align-items:center;gap:5px;font-size:9.5px;font-weight:700;letter-spacing:.07em;padding:3px 8px;border-radius:5px;text-transform:uppercase;white-space:nowrap}
-.estado-borrador{background:rgba(46,44,51,.08);color:var(--ink-2)}
-.estado-enviada{background:var(--amarillo-tenue);color:var(--amarillo-oscuro)}
-.estado-en-negociacion{background:rgba(226,178,60,.18);color:#8a6a12}
-.estado-aceptada{background:var(--lila-tenue);color:var(--lila-oscuro)}
-.estado-rechazada{background:rgba(160,45,45,.1);color:#8d2a2a}
-.estado-cancelada{background:rgba(46,44,51,.14);color:var(--muted)}
+.r-estado{min-width:0;display:flex}
+.estado{display:inline-flex;align-items:center;gap:5px;font-size:9.5px;font-weight:700;letter-spacing:.07em;padding:4px 9px;border-radius:999px;text-transform:uppercase;white-space:nowrap}
+.estado-a-considerar{background:rgba(226,178,60,.20);color:#8a6a12;border:1px solid rgba(226,178,60,.55)}
+.estado-revisado{background:var(--lila-tenue);color:var(--lila-oscuro);border:1px solid rgba(143,111,191,.45)}
+.estado-enviado{background:rgba(46,140,88,.14);color:#1f7a4d;border:1px solid rgba(46,140,88,.4)}
+/* El estado inicial "A considerar" late para recordar que hay que revisarlo. */
+.estado-parpadea{animation:estado-late 1.4s ease-in-out infinite}
+@keyframes estado-late{
+  0%,100%{box-shadow:0 0 0 0 rgba(226,178,60,.0);opacity:1}
+  50%{box-shadow:0 0 0 4px rgba(226,178,60,.28);opacity:.62}
+}
+@media (prefers-reduced-motion:reduce){.estado-parpadea{animation:none}}
 
 .list-foot{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:20px}
 .list-foot p{font-size:12px;color:var(--muted)}
@@ -277,7 +282,7 @@ ul,ol{margin:0;padding:0;list-style:none}
 .detalle-hero .kicker{color:var(--amarillo-claro);position:relative}
 .detalle-hero h2{position:relative;font-family:var(--ff-display);font-size:clamp(30px,5vw,46px);font-weight:600;text-transform:uppercase;line-height:.95;margin:10px 0 14px;max-width:88%}
 .detalle-tags{position:relative;display:flex;flex-wrap:wrap;gap:7px}
-.detalle-tags .estado{background:rgba(242,241,243,.14);color:var(--cream)}
+.detalle-tags .estado-neutro{background:rgba(242,241,243,.14);color:var(--cream);border:1px solid transparent}
 .detalle-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line-soft);border:1px solid var(--line-soft);border-radius:10px;overflow:hidden}
 .detalle-cell{background:var(--paper);padding:13px 15px;display:flex;flex-direction:column;gap:3px}
 .detalle-cell span{font-size:9px;letter-spacing:.15em;text-transform:uppercase;color:var(--muted)}
@@ -350,10 +355,11 @@ ul,ol{margin:0;padding:0;list-style:none}
   .head-nav{display:none}
   .head-cta{margin-left:auto}
   .table-head{display:none}
-  .result{grid-template-columns:96px 1fr auto;grid-template-areas:"ref contacto acciones" "ref evento evento";gap:6px 14px;padding:14px 14px}
+  .result{grid-template-columns:96px 1fr auto;grid-template-areas:"ref contacto acciones" "ref evento evento" "ref estado estado";gap:6px 14px;padding:14px 14px}
   .r-ref{grid-area:ref;align-self:center}
   .r-contacto{grid-area:contacto}
   .r-evento{grid-area:evento}
+  .r-estado{grid-area:estado}
   .r-acciones{grid-area:acciones;justify-content:flex-end}
   .grid{grid-template-columns:1fr}
   .detalle-grid{grid-template-columns:1fr}
@@ -382,10 +388,11 @@ ul,ol{margin:0;padding:0;list-style:none}
   .filters-foot{gap:10px}
   .filters-summary{width:100%}
   .btn-reset{margin-left:0}
-  .result{grid-template-columns:1fr auto;grid-template-areas:"ref ref" "contacto acciones" "evento evento";padding:13px 10px;gap:5px 12px}
+  .result{grid-template-columns:1fr auto;grid-template-areas:"ref ref" "contacto acciones" "evento evento" "estado estado";padding:13px 10px;gap:5px 12px}
   .r-ref{grid-area:ref;font-size:14px}
   .r-nombre{white-space:normal}
   .r-acciones{grid-area:acciones;justify-content:flex-start}
+  .r-estado{grid-area:estado}
   .list-foot{flex-direction:column;align-items:flex-start}
   .foot-grid{grid-template-columns:1fr}
   .site-foot{padding-block:38px 28px}

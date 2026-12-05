@@ -101,11 +101,11 @@
       llenarSelect($("#f-deporte"), p.deportes, "Todos");
       llenarSelect($("#f-chip"), p.chips, "Todos");
       llenarSelect($("#f-alojamiento"), p.alojamientos, "Todos");
-      llenarSelect($("#p-estado"), p.estados, "Borrador");
+      llenarSelect($("#p-estado"), p.estados, "A considerar");
       llenarSelect($("#p-deporte"), p.deportes, "—");
       llenarSelect($("#p-chip"), p.chips, "—");
       llenarSelect($("#p-alojamiento"), p.alojamientos, "Por definir");
-      $("#p-estado").value = "Borrador";
+      $("#p-estado").value = "A considerar";
       $("#p-alojamiento").value = "Por definir";
     });
   }
@@ -214,8 +214,12 @@
       fila.tabIndex = 0;
       fila.setAttribute("role", "button");
       fila.setAttribute("aria-label", "Ver propuesta " + p.ref);
-      // Vista simple: Ref, Contacto y Evento. El resto (fechas, valor, estado,
-      // telefono, y el documento completo) se ve al abrir la propuesta.
+      // Vista simple: Ref, Contacto, Evento y Estado. El resto (fechas, valor,
+      // telefono y el documento completo) se ve al abrir la propuesta.
+      // El estado lleva su color; "A considerar" (el inicial) parpadea para
+      // llamar la atencion de que hay que revisarlo.
+      var est = p.estado || "A considerar";
+      var clase = claseEstado(est) + (est === "A considerar" ? " estado-parpadea" : "");
       fila.innerHTML =
         '<div class="r-ref">' + esc(p.ref) + "</div>" +
         '<div class="r-contacto">' +
@@ -226,6 +230,7 @@
           '<span class="r-nombre">' + esc(p.evento) + "</span>" +
           (p.ciudad ? '<span class="r-meta">' + esc(p.ciudad) + "</span>" : "") +
         "</div>" +
+        '<div class="r-estado"><span class="' + clase + '">' + esc(est) + "</span></div>" +
         '<div class="r-acciones">' +
           '<button class="mini-btn" data-accion="editar" title="Editar"><svg class="ic"><use href="#i-edit"/></svg></button>' +
           '<button class="mini-btn is-danger" data-accion="eliminar" title="Eliminar"><svg class="ic"><use href="#i-trash"/></svg></button>' +
@@ -256,7 +261,8 @@
       $("#stat-total").textContent = r.total;
       var abiertas = 0;
       (r.por_estado || []).forEach(function (e) {
-        if (e.estado !== "Aceptada" && e.estado !== "Rechazada" && e.estado !== "Cancelada") abiertas += e.n;
+        // "Enviado" ya salio del equipo; lo demas sigue en tramite.
+        if (e.estado !== "Enviado") abiertas += e.n;
       });
       $("#stat-abiertas").textContent = abiertas;
       $("#stat-valor").textContent = money(r.costo_total);
@@ -341,13 +347,13 @@
         $("#p-costo").value = p.costo || "";
         $("#p-anticipo").value = p.anticipo || "";
         $("#p-alojamiento").value = p.alojamiento || "Por definir";
-        $("#p-estado").value = p.estado || "Borrador";
+        $("#p-estado").value = p.estado || "A considerar";
         $("#p-notas").value = p.notas || "";
       }
     } else {
       $("#editor-kicker").textContent = "Nueva propuesta";
       $("#editor-titulo").textContent = "Datos de la cotización";
-      $("#p-estado").value = "Borrador";
+      $("#p-estado").value = "A considerar";
       $("#p-alojamiento").value = "Por definir";
     }
 
@@ -420,11 +426,12 @@
       if (!p) { toast("No se encontró la propuesta.", true); return; }
       $("#detalle-ref").textContent = p.ref;
       $("#detalle-titulo").textContent = p.evento;
+      var estDet = p.estado || "A considerar";
       $("#detalle-tags").innerHTML =
-        '<span class="estado">' + esc(p.estado) + "</span>" +
-        (p.deporte ? '<span class="estado">' + esc(p.deporte) + "</span>" : "") +
-        (p.chip ? '<span class="estado">' + esc(p.chip) + "</span>" : "") +
-        '<span class="estado">' + esc(p.alojamiento === "Si" ? "Alojamiento incluido" : "Alojamiento: " + p.alojamiento) + "</span>";
+        '<span class="' + claseEstado(estDet) + '">' + esc(estDet) + "</span>" +
+        (p.deporte ? '<span class="estado estado-neutro">' + esc(p.deporte) + "</span>" : "") +
+        (p.chip ? '<span class="estado estado-neutro">' + esc(p.chip) + "</span>" : "") +
+        '<span class="estado estado-neutro">' + esc(p.alojamiento === "Si" ? "Alojamiento incluido" : "Alojamiento: " + p.alojamiento) + "</span>";
 
       var celdas = [
         ["Contacto", p.contacto, false],
@@ -558,7 +565,7 @@
         estado.detectados = d;
         $("#editor-kicker").textContent = "Nueva propuesta";
         $("#editor-titulo").textContent = "Datos de la cotización";
-        $("#p-estado").value = "Borrador";
+        $("#p-estado").value = "A considerar";
         $("#p-alojamiento").value = "Por definir";
         $("#detect-box").hidden = false;
         mostrarEditor();

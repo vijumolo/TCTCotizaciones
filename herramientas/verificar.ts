@@ -59,7 +59,7 @@ log("pie indica Firestore", /Cloud Firestore/i.test(String(pie)), String(pie));
 
 // 4. CREAR.
 const creada = await c.eval(`(async () => {
-  const p = await window.TCT_API.crear({ contacto: 'ZZ VERIF', evento: 'Evento de verificacion', costo: 1111000, anticipo: 500000, estado: 'Borrador' });
+  const p = await window.TCT_API.crear({ contacto: 'ZZ VERIF', evento: 'Evento de verificacion', costo: 1111000, anticipo: 500000, estado: 'A considerar' });
   return JSON.stringify({ id: p.id, ref: p.ref });
 })()`);
 let idCreado = "";
@@ -71,8 +71,8 @@ const leida = await c.eval(`(async () => { const p = await window.TCT_API.obtene
 log("leer por id", String(leida) === "ZZ VERIF", "contacto=" + leida);
 
 // 6. ACTUALIZAR.
-const upd = await c.eval(`(async () => { const p = await window.TCT_API.actualizar(${JSON.stringify(idCreado)}, { estado: 'Enviada' }); return p.estado; })()`);
-log("actualizar", String(upd) === "Enviada", "estado=" + upd);
+const upd = await c.eval(`(async () => { const p = await window.TCT_API.actualizar(${JSON.stringify(idCreado)}, { estado: 'Enviado' }); return p.estado; })()`);
+log("actualizar", String(upd) === "Enviado", "estado=" + upd);
 
 // 7. IMPORTAR Word sin guardar (los bytes se inyectan; no se sirven en app/).
 const docxB64 = Buffer.from(await Bun.file(join(import.meta.dir, "..", "pruebas", "propuesta-trail-laguna.docx")).arrayBuffer()).toString("base64");
